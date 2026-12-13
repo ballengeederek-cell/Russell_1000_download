@@ -102,7 +102,8 @@ tr.on td{box-shadow:inset 0 -2px 0 var(--accent)}
 .modal[hidden]{display:none}
 .mbox{background:var(--panel);color:var(--ink);border-radius:14px;width:min(1100px,100%);max-height:100%;overflow:auto;padding:16px 18px;box-shadow:0 10px 40px rgba(0,0,0,.4)}
 .mhead{display:flex;gap:12px;align-items:center}.mhead h3{font-size:clamp(19px,2.4vw,26px);margin-right:auto}
-.mclose{background:var(--panel);color:var(--ink);border-color:var(--line)}
+.mclose{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:8px 16px;min-height:44px;font-weight:600}
+.mclose:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 #cchart{width:100%;min-height:360px}
 @media(max-width:600px){.modal{padding:0;align-items:stretch}.mbox{border-radius:0;padding:12px}}
 .empty{padding:60px 20px;text-align:center;color:var(--muted)}
@@ -164,7 +165,7 @@ footer{padding:0 16px 40px}
 
 <div id="cmodal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="ctitle">
   <div class="mbox">
-    <div class="mhead"><h3 id="ctitle"></h3><button type="button" id="cclose" class="hpull mclose">Close</button></div>
+    <div class="mhead"><h3 id="ctitle"></h3><button type="button" id="cclose" class="mclose">Close</button></div>
     <p id="cstat" class="sub"></p>
     <div id="cchart"></div>
     <p class="sub">Daily candles from Robinhood, split-adjusted, regular trading hours, with the 10- and 21-day EMAs and 50- and 200-day SMAs (tap a name above the chart to hide it). Volume below. Drag across the chart to zoom; double-tap to reset.</p>
@@ -667,7 +668,7 @@ function renderHold(etf){
 const pick = (arr, dates) => { const ix = new Map(data.daily.dates.map((d, i) => [d, i])); return dates.map(d => arr && ix.has(d) ? arr[ix.get(d)] : null); };
 const maxBack = tf => tf === "Daily" ? 250 : tf === "Weekly" ? 55 : 13;
 document.addEventListener("click", e => {
-  const b = e.target.closest(".hbtn, .hpull, .hclose"); if (!b) return;
+  const b = e.target.closest(".hbtn[data-etf], .hpull[data-etf], .hclose[data-sec]"); if (!b) return;
   if (b.classList.contains("hclose")){ delete openHold[b.dataset.sec]; renderIndustry(b.dataset.sec); const x = document.querySelector("details[data-sec=\"" + b.dataset.sec + "\"] .hold"); if (x) x.innerHTML = ""; return; }
   const etf = b.dataset.etf, sec = sectorOf(etf);
   if (b.classList.contains("hpull")){ b.disabled = true; pullHold(etf); return; }
@@ -681,7 +682,7 @@ document.addEventListener("change", e => { const t = e.target.closest(".hbench")
 // ---------- candles ----------
 const candles = {};
 let lastFocus = null;
-function closeCandles(){ const m = $("cmodal"); if (m.hidden) return; m.hidden = true; Plotly.purge($("cchart")); if (lastFocus) lastFocus.focus(); }
+function closeCandles(){ const m = $("cmodal"); $("cclose").disabled = false; if (m.hidden) return; m.hidden = true; Plotly.purge($("cchart")); if (lastFocus) lastFocus.focus(); }
 async function openCandles(tk){
   lastFocus = document.activeElement;
   const m = $("cmodal"); m.hidden = false; $("cclose").focus();
