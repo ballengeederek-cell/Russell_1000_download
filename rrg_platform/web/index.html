@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sector relative strength</title>
-<meta name="claude:search" content="An interactive relative-strength app for the 11 S&amp;P sector ETFs and their industry ETFs, measured against SPY. A button pulls fresh daily and monthly closes from the viewer's Robinhood connector; line charts show each ETF's performance relative to SPY over a chosen lookback, rebased to a horizontal zero line, with 1 to 12 month relative-strength tables; tapping an industry ETF lists its major holdings that average over $100M a day in dollar volume, with their own RS chart. Navy header band, white panels, magenta accent; similar to a relative strength or ratio chart.">
+<meta name="claude:search" content="An interactive relative-strength app for the 11 S&amp;P sector ETFs and their industry ETFs, measured against SPY. A button pulls fresh daily and monthly closes from the viewer's Robinhood connector; line charts show each ETF's performance relative to SPY over a chosen lookback, rebased to a horizontal zero line, with 1 to 12 month relative-strength tables; tapping an industry ETF lists its major holdings that average over $100M a day in dollar volume, with their own RS chart; tapping a stock or sector ticker opens a year of daily candlesticks. Navy header band, white panels, magenta accent; similar to a relative strength or ratio chart.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;700&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -98,6 +98,13 @@ tr.on td{box-shadow:inset 0 -2px 0 var(--accent)}
 .hpull{background:var(--accent);color:#fff;border-color:var(--accent)}
 .hpull:disabled{opacity:.6}
 .herr{color:var(--accent)}
+.modal{position:fixed;inset:0;z-index:50;background:rgba(5,10,30,.6);display:flex;align-items:center;justify-content:center;padding:16px}
+.modal[hidden]{display:none}
+.mbox{background:var(--panel);color:var(--ink);border-radius:14px;width:min(1100px,100%);max-height:100%;overflow:auto;padding:16px 18px;box-shadow:0 10px 40px rgba(0,0,0,.4)}
+.mhead{display:flex;gap:12px;align-items:center}.mhead h3{font-size:clamp(19px,2.4vw,26px);margin-right:auto}
+.mclose{background:var(--panel);color:var(--ink);border-color:var(--line)}
+#cchart{width:100%;min-height:360px}
+@media(max-width:600px){.modal{padding:0;align-items:stretch}.mbox{border-radius:0;padding:12px}}
 .empty{padding:60px 20px;text-align:center;color:var(--muted)}
 .empty h2{color:var(--ink);margin-bottom:8px}
 .note{font-size:14px;color:var(--muted);max-width:90ch}
@@ -155,6 +162,14 @@ footer{padding:0 16px 40px}
   </div>
 </div></main>
 
+<div id="cmodal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="ctitle">
+  <div class="mbox">
+    <div class="mhead"><h3 id="ctitle"></h3><button type="button" id="cclose" class="hpull mclose">Close</button></div>
+    <p id="cstat" class="sub"></p>
+    <div id="cchart"></div>
+    <p class="sub">Daily candles from Robinhood, split-adjusted, regular trading hours. Volume below. Drag across the chart to zoom; double-tap to reset.</p>
+  </div>
+</div>
 <footer><div class="wrap note">
   <p><b>How the chart is computed.</b> Each line is the ETF's price divided by SPY's, rebased to 0% at the start of the lookback: (ETF ÷ SPY now) ÷ (ETF ÷ SPY at the start) − 1. Above the zero line means the ETF has beaten SPY since then; a rising line means it is gaining on SPY. In the industry charts the benchmark is SPY or the parent sector ETF, as chosen above.</p>
   <p>Daily points are trading days, weekly points are Friday closes built from daily data, and monthly points are month-end closes; the current week and month run to the latest close. Closes are split- and dividend-adjusted.</p>
@@ -506,7 +521,8 @@ function tableHTML(id, rows, wins, sortKey, dir, opt = {}){
     if (typeof x === "string") return dir*x.localeCompare(y);
     if (!fin(x)) return 1; if (!fin(y)) return -1; return dir*(y - x); });
   const head = "<thead><tr>" + cols.map(([k, l]) => "<th><button type=\"button\" data-t=\"" + id + "\" data-k=\"" + k + "\"" + (k === sortKey ? " data-dir=\"" + (dir > 0 ? "▼" : "▲") + "\"" : "") + ">" + esc(l) + "</button></th>").join("") + "</tr></thead>";
-  const tkCell = tk => opt.link && HOLDINGS[tk] ? "<button type=\"button\" class=\"hbtn\" data-etf=\"" + esc(tk) + "\" aria-label=\"Show " + esc(tk) + " holdings\">" + esc(tk) + " ▸</button>" : esc(tk);
+  const tkCell = tk => opt.link && HOLDINGS[tk] ? "<button type=\"button\" class=\"hbtn\" data-etf=\"" + esc(tk) + "\" aria-label=\"Show " + esc(tk) + " holdings\">" + esc(tk) + " ▸</button>"
+    : opt.candle ? "<button type=\"button\" class=\"hbtn cbtn\" data-tk=\"" + esc(tk) + "\" aria-label=\"Daily candles for " + esc(tk) + "\">" + esc(tk) + "</button>" : esc(tk);
   const body = list.map(r => "<tr" + (opt.active === r.tk ? " class=\"on\"" : "") + "><td class=\"tk\">" + tkCell(r.tk) + "</td><td>" + esc(r.name) + "</td>" + (opt.dv ? "<td>" + money(r.dv) + "</td>" : "") +
     PERIODS.map(p => "<td style=\"" + cellBg(r[p[0]]) + "\">" + pct(r[p[0]]) + "</td>").join("") +
     "<td style=\"" + cellBg(r.score) + "\">" + (fin(r.score) ? (r.score > 0 ? "+" : "") + r.score.toFixed(2) : "—") + "</td>" +
@@ -540,7 +556,7 @@ function renderSectors(){
   $("secQuads").innerHTML = box("q-Improving", "Beating SPY over " + span, beat) + box("q-Lagging", "Trailing SPY over " + span, trail.reverse());
   drawLines($("secChart"), rl, null, BENCH);
   const s = sorts.sec || {k:"score", dir:1};
-  $("secTable").innerHTML = tableHTML("sec", secRows, secWin, s.k, s.dir);
+  $("secTable").innerHTML = tableHTML("sec", secRows, secWin, s.k, s.dir, {candle:true});
 }
 function industryBench(sec){ return prefs.ibench === "parent" ? sec : BENCH; }
 function renderIndustry(sec){
@@ -644,7 +660,7 @@ function renderHold(etf){
   box.innerHTML = head + "<div class=\"chart\"></div><div class=\"tablewrap scroll\"></div><p class=\"sub hnote\"></p>";
   box.querySelector(".hstatus").textContent = h.kept.length + " of " + HOLDINGS[etf].split(" ").length + " major holdings average over $100M a day · Robinhood data pulled " + new Date(h.fetchedAt).toLocaleString([], {month:"short", day:"numeric", hour:"numeric", minute:"2-digit"}) + (n < tailFor(tf) ? " · chart limited to " + n + " " + TF[tf].unit : "");
   if (h.kept.length) drawLines(box.querySelector(".chart"), rl, null, bm); else box.querySelector(".chart").textContent = "None of the listed holdings average over $100M a day.";
-  box.querySelector(".tablewrap").innerHTML = tableHTML("h-" + etf, rsTable(h.kept, bm, dc), lastVals(rl), s.k, s.dir, {names:h.names, dv:h.dv});
+  box.querySelector(".tablewrap").innerHTML = tableHTML("h-" + etf, rsTable(h.kept, bm, dc), lastVals(rl), s.k, s.dir, {names:h.names, dv:h.dv, candle:true});
   box.querySelector(".hnote").textContent = (h.below.length ? "Under $100M a day: " + h.below.join(", ") + ". " : "") + (h.missing.length ? "No Robinhood data: " + h.missing.join(", ") + ". " : "") +
     "Holdings are the ETF's major US-listed positions as of mid-2026, typed into this page, not a live list; check the issuer's site for current weights. Volume is Robinhood's 30-day average × latest close.";
 }
@@ -660,6 +676,64 @@ document.addEventListener("click", e => {
   if (!hold[etf]) pullHold(etf);
 });
 document.addEventListener("change", e => { const t = e.target.closest(".hbench"); if (!t) return; holdBench[t.dataset.etf] = t.value; renderHold(t.dataset.etf); });
+
+
+// ---------- candles ----------
+const candles = {};
+let lastFocus = null;
+function closeCandles(){ const m = $("cmodal"); if (m.hidden) return; m.hidden = true; Plotly.purge($("cchart")); if (lastFocus) lastFocus.focus(); }
+async function openCandles(tk){
+  lastFocus = document.activeElement;
+  const m = $("cmodal"); m.hidden = false; $("cclose").focus();
+  $("ctitle").textContent = tk + " · daily candles, last 12 months";
+  $("cstat").className = "sub"; $("cstat").textContent = "Loading from Robinhood…"; Plotly.purge($("cchart")); $("cchart").textContent = "";
+  try {
+    let bars = candles[tk];
+    if (!bars){
+      const mcp = await getMcp(); if (!mcp) throw {code:"not_granted"};
+      const today = new Date(), tomorrow = new Date(today.getTime() + 864e5);
+      const res = await mcp.callTool("Robinhood", "get_equity_historicals", {symbols:[tk], interval:"day", start_time:localISO(new Date(today.getTime() - 366*864e5)), end_time:localISO(tomorrow)}, {cache:false});
+      const r = parseResults(res).find(x => x.symbol === tk);
+      bars = ((r && r.bars) || []).filter(b => !b.interpolated).map(b => ({d:b.begins_at.slice(0, 10), o:+b.open_price, h:+b.high_price, l:+b.low_price, c:+b.close_price, v:+b.volume}))
+        .filter(b => fin(b.o) && fin(b.h) && fin(b.l) && fin(b.c));
+      if (!bars.length) throw {code:"tool_error", message:"Robinhood returned no daily bars for " + tk + "."};
+      candles[tk] = bars;
+    }
+    if ($("cmodal").hidden) return;
+    drawCandles(tk, bars);
+  } catch (e) {
+    $("cstat").className = "sub herr";
+    $("cstat").textContent = MSG[e && e.code] || ("Robinhood request failed" + (e && e.message ? ": " + e.message : "."));
+  }
+}
+function drawCandles(tk, bars){
+  const el = $("cchart"), ink = css("--ink"), muted = css("--muted"), panel = css("--panel"), grid = css("--grid"), axis = css("--axis");
+  const up = "#1f9d55", dn = "#e0453a", last = bars[bars.length-1], first = bars[0];
+  const chg = (last.c/first.c - 1)*100;
+  $("ctitle").textContent = tk + (NAMES[tk] ? " · " + NAMES[tk] : "");
+  $("cstat").textContent = "$" + last.c.toFixed(2) + " close on " + fmtDate(last.d, true) + " · " + (chg > 0 ? "+" : "") + chg.toFixed(1) + "% since " + fmtDate(first.d, true) +
+    " · 12-month range $" + Math.min(...bars.map(b => b.l)).toFixed(2) + " to $" + Math.max(...bars.map(b => b.h)).toFixed(2);
+  const x = bars.map(b => b.d), have = new Set(x), gaps = [];
+  for (let t = Date.parse(first.d + "T00:00:00Z"); t <= Date.parse(last.d + "T00:00:00Z"); t += 864e5){
+    const d = new Date(t), k = d.toISOString().slice(0, 10), w = d.getUTCDay(); if (w !== 0 && w !== 6 && !have.has(k)) gaps.push(k); }
+  const narrow = el.clientWidth < 600, H = narrow ? Math.max(380, Math.min(560, innerHeight - 190)) : 540;
+  Plotly.newPlot(el, [
+    {type:"candlestick", x, open:bars.map(b => b.o), high:bars.map(b => b.h), low:bars.map(b => b.l), close:bars.map(b => b.c), name:tk,
+      increasing:{line:{color:up, width:1}, fillcolor:up}, decreasing:{line:{color:dn, width:1}, fillcolor:dn}, whiskerwidth:0, yaxis:"y"},
+    {type:"bar", x, y:bars.map(b => b.v), name:"Volume", yaxis:"y2", marker:{color:bars.map(b => b.c >= b.o ? up : dn), opacity:0.45},
+      hovertemplate:"Volume %{y:,.0f}<extra></extra>"}
+  ], {height:H, paper_bgcolor:panel, plot_bgcolor:panel, font:{color:muted, family:"Red Hat Text, sans-serif"}, showlegend:false,
+    margin:{l:narrow ? 44 : 56, r:10, t:8, b:30}, dragmode:"zoom", hovermode:"x unified", hoverlabel:{bgcolor:panel, font:{color:ink}},
+    xaxis:{type:"date", rangeslider:{visible:false}, gridcolor:grid, linecolor:axis, showline:true, nticks:narrow ? 5 : 12,
+      rangebreaks:[{bounds:["sat", "mon"]}, {values:gaps}]},
+    yaxis:{domain:[0.24, 1], gridcolor:grid, tickprefix:"$", side:"left", fixedrange:false},
+    yaxis2:{domain:[0, 0.18], gridcolor:grid, showticklabels:!narrow, tickformat:".2s", fixedrange:true}},
+    {displayModeBar:false, responsive:true, scrollZoom:false});
+}
+document.addEventListener("click", e => { const b = e.target.closest(".cbtn"); if (b) openCandles(b.dataset.tk); });
+$("cclose").addEventListener("click", closeCandles);
+$("cmodal").addEventListener("click", e => { if (e.target === $("cmodal")) closeCandles(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeCandles(); });
 
 // ---------- events ----------
 $("pull").addEventListener("click", pull);

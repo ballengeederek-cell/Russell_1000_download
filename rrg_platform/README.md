@@ -84,3 +84,7 @@ stock's 30-day average volume, keeps those averaging over $100M a day in dollar
 volume, then charts and tables their relative strength vs SPY or the ETF. The
 holdings lists themselves (`HOLDINGS` in `web/index.html`) are typed in as of
 mid-2026, US-listed names only, and are not refreshed automatically.
+
+Tapping a stock in a holdings table, or a sector ETF in the sector table, opens
+a year of daily candlesticks with volume, loaded from Robinhood
+(`get_equity_historicals`, split-adjusted).
