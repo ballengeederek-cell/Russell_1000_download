@@ -55,7 +55,7 @@ main{padding:18px 16px 40px}
 .q-Lagging{background:var(--qG)}.q-Lagging b{color:var(--tG)}
 .q-Improving{background:var(--qI)}.q-Improving b{color:var(--tI)}
 @media(max-width:700px){.quads{grid-template-columns:repeat(2,minmax(0,1fr))}.fetch{align-items:flex-start}#status{text-align:left}}
-.chart{width:100%;min-height:420px}
+.chart{width:100%;min-height:460px}
 table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}
 th,td{padding:7px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
 th:nth-child(-n+2),td:nth-child(-n+2){text-align:left}
@@ -422,14 +422,14 @@ function drawRRG(el, tl, title, reference){
     if (!ref) i++;
     traces.push({x:pts.map(p => p.x), y:pts.map(p => p.y), mode:"lines+markers", type:"scatter",
       name: tk + (ref ? " (sector)" : "") + " · " + (NAMES[tk] || ""), legendgroup:tk,
-      line:{color:st.c, width:2, dash:st.dash, shape:"spline", smoothing:0.6},
-      marker:{size:pts.map((_, j) => j === n-1 ? 13 : 6), opacity:pts.map((_, j) => j === n-1 ? 1 : 0.35 + 0.55*j/Math.max(n-2, 1)), color:st.c, symbol:st.sym,
+      line:{color:st.c, width:1.3, dash:st.dash, shape:"spline", smoothing:0.6},
+      marker:{size:pts.map((_, j) => j === n-1 ? 11 : 4), opacity:pts.map((_, j) => j === n-1 ? 1 : 0.25 + 0.5*j/Math.max(n-2, 1)), color:st.c, symbol:st.sym,
         line:{color:panel, width:pts.map((_, j) => j === n-1 ? 2 : 0)}},
       customdata:pts.map(p => [p.d, quadrant(p.x, p.y)]),
       hovertemplate:"<b>" + esc(tk) + "</b> " + esc(NAMES[tk] || "") + "<br>%{customdata[0]}<br>RS-Ratio %{x:.2f}<br>RS-Momentum %{y:.2f}<br>%{customdata[1]}<extra></extra>"});
     heads.push({tk, text:tk, pts, c:st.c});
   }
-  const H = narrow ? Math.max(380, Math.min(520, W*1.05)) : 600;
+  const H = narrow ? Math.max(420, Math.min(620, W*1.2)) : Math.max(640, Math.min(820, W*0.68));
   const layout = {title:{text:title, font:{size:15, color:ink, family:"Red Hat Display, sans-serif"}, x:0, xanchor:"left"},
     height: H + (narrow ? 40 + 22*Math.ceil(keys.length/3) : 0),
     paper_bgcolor:panel, plot_bgcolor:panel, font:{color:muted, family:"Red Hat Text, sans-serif"},
@@ -441,7 +441,7 @@ function drawRRG(el, tl, title, reference){
   Plotly.newPlot(el, traces, layout, {displayModeBar:false, responsive:false}).then(gd => {
     const sz = gd._fullLayout._size, pos = placeLabels(heads, xr, yr, sz.w, sz.h), extra = [];
     heads.forEach((h, k) => { const p = pos[k], last = h.pts[h.pts.length-1];
-      if (p.leader) extra.push({x:[last.x, p.x], y:[last.y, p.y], mode:"lines", line:{color:h.c, width:1.5}, legendgroup:h.tk, showlegend:false, hoverinfo:"skip"});
+      if (p.leader) extra.push({x:[last.x, p.x], y:[last.y, p.y], mode:"lines", line:{color:h.c, width:1}, legendgroup:h.tk, showlegend:false, hoverinfo:"skip"});
       extra.push({x:[p.x], y:[p.y], mode:"text", text:["<b>" + esc(h.text) + "</b>"], textposition:"middle center", textfont:{size:12, color:ink}, legendgroup:h.tk, showlegend:false, hoverinfo:"skip"}); });
     Plotly.addTraces(gd, extra);
   });
