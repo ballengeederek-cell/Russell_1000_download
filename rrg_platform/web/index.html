@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sector rotation RRG</title>
+<meta name="claude:search" content="An interactive relative rotation graph (RRG) app for the 11 S&amp;P sector ETFs and their industry ETFs, measured against SPY. A button pulls fresh daily and monthly closes from the viewer's Robinhood connector; daily, weekly and monthly views show rotating tails through Leading, Weakening, Lagging and Improving quadrants, with 1 to 12 month relative-strength tables. Navy header band, white panels, magenta accent; similar to StockCharts RRG.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;700&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#eef1f7,#070f26);--panel:light-dark(#ffffff,#0f1a3a);--ink:light-dark(#141a2e,#e9ecf5);--muted:light-dark(#5a6278,#a4abc2);
+--line:light-dark(#dfe3ec,#26305a);--band:#0b1f4b;--accent:#e0115f;--grid:light-dark(#e8ebf2,#1f2a50);--axis:light-dark(#9aa1b4,#5d6789);
+--qL:light-dark(rgba(46,158,68,.11),rgba(60,190,90,.14));--qW:light-dark(rgba(242,166,0,.13),rgba(242,166,0,.13));--qG:light-dark(rgba(236,70,71,.10),rgba(236,70,71,.14));--qI:light-dark(rgba(37,125,224,.10),rgba(70,145,240,.15));
+--tL:light-dark(#22702f,#6fd486);--tW:light-dark(#8a6200,#f0c14a);--tG:light-dark(#b3302f,#ff8a85);--tI:light-dark(#1f5fae,#8cbcff);
+--pos:light-dark(37,125,224,70,150,245);--neg:light-dark(236,70,71,250,95,95)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.1;margin:0}
+.scroll{overflow-x:auto}
+header{background:var(--band);color:#fff;padding:22px 16px 20px}
+.wrap{max-width:1240px;margin:0 auto}
+header .wrap{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:flex-end;justify-content:space-between}
+header h1{font-size:clamp(30px,4.4vw,46px);font-weight:700}
+header p{margin:6px 0 0;color:#c9d2ea;max-width:64ch}
+.fetch{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+button{font:inherit;cursor:pointer}
+#pull{background:var(--accent);color:#fff;border:0;border-radius:10px;padding:12px 20px;min-height:48px;font-weight:600;font-size:16px}
+#pull:disabled{opacity:.6;cursor:progress}
+#pull:focus-visible,.seg button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible,th button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#status{font-size:14px;color:#c9d2ea;text-align:right;max-width:46ch}
+#status.err{color:#ffb3c9}
+.bar{height:6px;width:240px;background:rgba(255,255,255,.18);border-radius:3px;overflow:hidden;display:none}
+.bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+.controls{background:var(--bg);border-bottom:1px solid var(--line);padding:10px 16px}
+.controls .wrap{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center}
+.seg{display:inline-flex;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:3px}
+.seg button{border:0;background:none;color:var(--ink);padding:8px 14px;min-height:40px;border-radius:7px;font-weight:600}
+.seg button[aria-pressed=true]{background:var(--band);color:#fff}
+:root[data-theme=dark] .seg button[aria-pressed=true]{background:#3a55b5}
+label{font-size:14px;color:var(--muted);display:inline-flex;gap:8px;align-items:center}
+select{font:inherit;font-size:16px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:44px}
+input[type=range]{accent-color:var(--accent);width:140px}
+main{padding:18px 16px 40px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:18px}
+.panel h2{font-size:clamp(22px,2.6vw,30px);font-weight:700}
+.sub{color:var(--muted);font-size:14px;margin:6px 0 0}
+.quads{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0 6px}
+.quad{border-radius:10px;padding:10px 12px}
+.quad b{display:block;font:600 14px "Red Hat Display",sans-serif}
+.quad span{font-size:15px;font-weight:600;color:var(--ink)}
+.q-Leading{background:var(--qL)}.q-Leading b{color:var(--tL)}
+.q-Weakening{background:var(--qW)}.q-Weakening b{color:var(--tW)}
+.q-Lagging{background:var(--qG)}.q-Lagging b{color:var(--tG)}
+.q-Improving{background:var(--qI)}.q-Improving b{color:var(--tI)}
+@media(max-width:700px){.quads{grid-template-columns:repeat(2,minmax(0,1fr))}.fetch{align-items:flex-start}#status{text-align:left}}
+.chart{width:100%;min-height:420px}
+table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:nth-child(-n+2),td:nth-child(-n+2){text-align:left}
+td:nth-child(2){white-space:normal;color:var(--muted);min-width:12ch}
+th{font-weight:600;color:var(--muted);font-size:13px}
+th button{background:none;border:0;color:inherit;font:inherit;padding:4px 0;min-height:32px}
+th button[data-dir]::after{content:attr(data-dir);margin-left:3px}
+td.tk{font-weight:700}
+td.qc{font-weight:600;border-radius:0}
+.tablewrap{margin-top:16px}
+details{background:var(--panel);border:1px solid var(--line);border-radius:12px;margin-bottom:10px}
+summary{cursor:pointer;padding:14px 16px;min-height:48px;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"▸";color:var(--muted);transition:transform .15s}
+details[open] summary::before{transform:rotate(90deg)}
+summary h3{font-size:19px}
+summary .meta{color:var(--muted);font-size:14px}
+summary .pill{font-size:13px;font-weight:600;padding:2px 9px;border-radius:20px}
+.dbody{padding:0 16px 16px}
+.empty{padding:60px 20px;text-align:center;color:var(--muted)}
+.empty h2{color:var(--ink);margin-bottom:8px}
+.note{font-size:14px;color:var(--muted);max-width:90ch}
+.note p{margin:6px 0}
+footer{padding:0 16px 40px}
+@media(min-width:900px){.controls{position:sticky;top:0;z-index:5}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 7px}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div>
+    <h1>Sector rotation</h1>
+    <p>Relative rotation graphs for the 11 sector ETFs and their industry ETFs against SPY, with 1 to 12 month relative strength. Prices come from your Robinhood account, not TradingView.</p>
+  </div>
+  <div class="fetch">
+    <button id="pull" type="button">Pull fresh data from Robinhood</button>
+    <div class="bar" id="bar"><i></i></div>
+    <div id="status" role="status" aria-live="polite">No data loaded yet.</div>
+  </div>
+</div></header>
+
+<div class="controls"><div class="wrap">
+  <div class="seg" role="group" aria-label="Timeframe" id="tf">
+    <button type="button" data-tf="Daily">Daily</button><button type="button" data-tf="Weekly">Weekly</button><button type="button" data-tf="Monthly">Monthly</button>
+  </div>
+  <label>Tail <input type="range" id="tail" min="3" max="52" value="12"> <output id="tailv">12 weeks</output></label>
+  <label>Industries vs
+    <select id="ibench"><option value="SPY">SPY</option><option value="parent">Parent sector</option></select>
+  </label>
+</div></div>
+
+<main><div class="wrap" id="main">
+  <div class="panel empty" id="empty">
+    <h2>Pull data to start</h2>
+    <p>Press <b>Pull fresh data from Robinhood</b>. The page fetches about two and a half years of daily closes plus ten years of monthly closes for all ETFs, keeps them in this browser, and only calls Robinhood again when you press the button.</p>
+  </div>
+  <div id="content" hidden>
+    <section class="panel">
+      <h2 id="secTitle"></h2>
+      <p class="sub" id="secSub"></p>
+      <div class="quads" id="secQuads"></div>
+      <div class="chart" id="secChart"></div>
+      <div class="tablewrap scroll" id="secTable"></div>
+      <p class="sub">RS = (1 + ETF return) / (1 + SPY return) − 1 over 21, 63, 126, 189 and 252 trading days. RS score = average of the five. Click a column to sort.</p>
+    </section>
+    <h2 style="font-size:24px;margin:26px 0 6px">Industries by sector</h2>
+    <p class="sub" id="indSub" style="margin-bottom:12px"></p>
+    <div id="industries"></div>
+  </div>
+</div></main>
+
+<footer><div class="wrap note">
+  <p><b>How the graph is computed.</b> RS = ETF ÷ benchmark, EMA-smoothed. RS-Ratio = 100 + (RS ÷ its moving average − 1), scaled by its rolling standard deviation. RS-Momentum = 100 + EMA of the change in RS-Ratio, scaled the same way. This is an open approximation of the proprietary JdK indicators, so positions will be close to but not identical with StockCharts.</p>
+  <p>Settings in bars (window / smoothing / momentum lag / scaling lookback): daily 20 / 10 / 5 / 100, weekly 14 / 4 / 2 / 52, monthly 12 / 4 / 2 / 36. Weekly bars are built from daily closes ending Friday; the current week and month are shown up to the latest close. Closes are split- and dividend-adjusted.</p>
+</div></footer>
+
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+<script>
+{
+// ---------- universe ----------
+const BENCH = "SPY";
+const SECTORS = {XLK:"Technology",XLV:"Health Care",XLF:"Financials",XLY:"Consumer Discretionary",XLC:"Communication Services",XLI:"Industrials",XLP:"Consumer Staples",XLE:"Energy",XLB:"Materials",XLU:"Utilities",XLRE:"Real Estate"};
+const INDUSTRIES = {
+  XLK:{SMH:"Semiconductors (VanEck)",SOXX:"Semiconductors (iShares)",IGV:"Software",CIBR:"Cybersecurity",SKYY:"Cloud Computing",XSW:"Software & Services"},
+  XLV:{IBB:"Biotechnology",XBI:"Biotech (equal weight)",XPH:"Pharmaceuticals",IHI:"Medical Devices",IHF:"Health Care Providers",XHS:"Health Care Services"},
+  XLF:{KBE:"Banks",KRE:"Regional Banks",IAI:"Broker-Dealers & Exchanges",KIE:"Insurance",KCE:"Capital Markets",IPAY:"Payments / Fintech"},
+  XLY:{XRT:"Retail",ITB:"Home Construction",XHB:"Homebuilders & Building",CARZ:"Autos",PEJ:"Leisure & Entertainment",IBUY:"Online Retail"},
+  XLC:{FDN:"Internet",SOCL:"Social Media",IYZ:"Telecommunications",XTL:"Telecom (equal weight)",ESPO:"Video Games & Esports"},
+  XLI:{ITA:"Aerospace & Defense",XAR:"Aerospace & Defense (eq wt)",IYT:"Transportation",JETS:"Airlines",PAVE:"Infrastructure",PKB:"Building & Construction"},
+  XLP:{PBJ:"Food & Beverage",IYK:"Consumer Goods",KXI:"Global Consumer Staples",MOO:"Agribusiness"},
+  XLE:{XOP:"Oil & Gas E&P",OIH:"Oil Services",XES:"Oil & Gas Equipment",AMLP:"MLPs / Midstream",CRAK:"Oil Refiners",FCG:"Natural Gas"},
+  XLB:{XME:"Metals & Mining",GDX:"Gold Miners",COPX:"Copper Miners",SLX:"Steel",LIT:"Lithium & Battery",WOOD:"Timber & Forestry"},
+  XLU:{ICLN:"Clean Energy",TAN:"Solar",PHO:"Water",NLR:"Nuclear",URA:"Uranium"},
+  XLRE:{REZ:"Residential REITs",INDS:"Industrial REITs",SRVR:"Data Center & Infrastructure REITs",MORT:"Mortgage REITs",KBWY:"High-Yield REITs"}
+};
+const NAMES = {SPY:"S&P 500",...SECTORS};
+for (const g of Object.values(INDUSTRIES)) Object.assign(NAMES, g);
+const ALL = [BENCH, ...Object.keys(SECTORS), ...Object.values(INDUSTRIES).flatMap(g => Object.keys(g))];
+
+const TF = {
+  Daily:  {tail:20, window:20, smooth:10, lag:5, msmooth:5, norm:100, unit:"days", max:60},
+  Weekly: {tail:12, window:14, smooth:4,  lag:2, msmooth:3, norm:52,  unit:"weeks", max:52},
+  Monthly:{tail:12, window:12, smooth:4,  lag:2, msmooth:2, norm:36,  unit:"months", max:36}
+};
+const PERIODS = [["1M",21],["3M",63],["6M",126],["9M",189],["12M",252]];
+const PALETTE = ["#257de0","#f47230","#00b894","#f2a600","#ee7fac","#008a17","#6a4ce2","#ec4647"];
+const QUADS = ["Leading","Weakening","Lagging","Improving"];
+const QVAR = {Leading:["--qL","--tL"],Weakening:["--qW","--tW"],Lagging:["--qG","--tG"],Improving:["--qI","--tI"]};
+const KEY = "rrg.robinhood.v1", PREF = "rrg.prefs.v1";
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"})[c]);
+const probe = document.createElement("i"); probe.style.display = "none"; document.body.appendChild(probe);
+const css = v => { probe.style.color = "var(" + v + ")"; return getComputedStyle(probe).color; };
+
+// ---------- state ----------
+let data = null;         // {fetchedAt, daily:{dates,c}, monthly:{months,c}, missing}
+let prefs = {tf:"Weekly", tails:{}, ibench:"SPY"};
+try { const s = JSON.parse(localStorage.getItem(PREF) || "null"); if (s) prefs = {...prefs, ...s}; } catch (e) {}
+try { data = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { data = null; }
+const savePrefs = () => { try { localStorage.setItem(PREF, JSON.stringify(prefs)); } catch (e) {} };
+const tailFor = tf => prefs.tails[tf] || TF[tf].tail;
+
+// ---------- math (port of rrg.py) ----------
+const fin = Number.isFinite;
+function ffill(a){ let p = NaN; return a.map(v => (v != null && fin(v)) ? (p = v) : p); }
+function ema(a, span){ if (span <= 1) return a.slice(); const al = 2/(span+1); let p = NaN;
+  return a.map(v => { if (!fin(v)) return p; p = fin(p) ? al*v + (1-al)*p : v; return p; }); }
+function rollMean(a, w){ return a.map((_, i) => { if (i < w-1) return NaN; let s = 0;
+  for (let j = i-w+1; j <= i; j++){ if (!fin(a[j])) return NaN; s += a[j]; } return s/w; }); }
+function rollStd(a, n, minp){ return a.map((_, i) => { let s = 0, s2 = 0, k = 0;
+  for (let j = Math.max(0, i-n+1); j <= i; j++) if (fin(a[j])) { s += a[j]; s2 += a[j]*a[j]; k++; }
+  if (k < Math.max(minp, 2)) return NaN; const v = (s2 - s*s/k)/(k-1); return v > 0 ? Math.sqrt(v) : NaN; }); }
+function diff(a, lag){ return a.map((v, i) => i >= lag ? v - a[i-lag] : NaN); }
+function scaled(a, norm){ const sd = rollStd(a, norm, Math.max(Math.floor(norm/2), 5)); return a.map((v, i) => v/sd[i]); }
+function components(px, bm, cfg){
+  let rs = px.map((v, i) => v/bm[i]);
+  rs = ema(rs, cfg.smooth);
+  const ma = rollMean(rs, cfg.window);
+  const dev = rs.map((v, i) => v/ma[i] - 1);
+  const ratio = scaled(dev, cfg.norm).map(v => 100 + v);
+  const roc = ema(diff(ratio, cfg.lag), cfg.msmooth);
+  const mom = scaled(roc, cfg.norm).map(v => 100 + v);
+  return [ratio, mom];
+}
+function quadrant(r, m){ if (!fin(r) || !fin(m)) return "n/a";
+  return r >= 100 ? (m >= 100 ? "Leading" : "Weakening") : (m >= 100 ? "Improving" : "Lagging"); }
+
+// series for a timeframe: {labels:[], full:[], c:{tk:[...]}} (ffilled closes)
+const cacheTF = {};
+function series(tf){
+  if (cacheTF[tf]) return cacheTF[tf];
+  const d = data.daily, out = {labels:[], full:[], c:{}};
+  const dc = {}; for (const tk in d.c) dc[tk] = ffill(d.c[tk]);
+  if (tf === "Daily"){
+    out.labels = d.dates.map(s => fmtDate(s, false)); out.full = d.dates.map(s => fmtDate(s, true)); out.c = dc;
+  } else if (tf === "Weekly"){
+    const idx = []; let key = null;
+    d.dates.forEach((s, i) => { const k = fridayOf(s); if (k !== key){ idx.push(i); key = k; } else idx[idx.length-1] = i; });
+    out.labels = idx.map(i => fmtDate(d.dates[i], false)); out.full = idx.map(i => "week to " + fmtDate(d.dates[i], true));
+    for (const tk in dc) out.c[tk] = idx.map(i => dc[tk][i]);
+  } else {
+    const m = data.monthly, mc = {}; for (const tk in m.c) mc[tk] = ffill(m.c[tk]);
+    const months = m.months.slice();
+    const lastDay = d.dates[d.dates.length-1], lastMonth = lastDay.slice(0, 7);
+    const partial = lastMonth > months[months.length-1];
+    out.labels = months.map(s => fmtMonth(s));
+    out.full = months.map(s => fmtMonth(s, true));
+    for (const tk in mc) out.c[tk] = mc[tk].slice();
+    if (partial){
+      out.labels.push(fmtMonth(lastMonth)); out.full.push(fmtMonth(lastMonth, true) + " to " + fmtDate(lastDay, false));
+      for (const tk in out.c) out.c[tk].push(dc[tk] ? dc[tk][dc[tk].length-1] : NaN);
+    }
+  }
+  return cacheTF[tf] = out;
+}
+function tails(tf, tickers, benchTk, tail){
+  const s = series(tf), bm = s.c[benchTk], res = {};
+  if (!bm) return res;
+  for (const tk of tickers){
+    const px = s.c[tk]; if (!px) continue;
+    const [r, m] = components(px, bm, TF[tf]);
+    const pts = [];
+    r.forEach((v, i) => { if (fin(v) && fin(m[i])) pts.push({x:v, y:m[i], d:s.full[i]}); });
+    if (pts.length) res[tk] = pts.slice(-tail);
+  }
+  return res;
+}
+function rsTable(tickers, benchTk){
+  const dc = data.daily.c, b = ffill(dc[benchTk] || []), n = b.length, rows = {};
+  for (const tk of tickers){
+    if (!dc[tk]) continue;
+    const s = ffill(dc[tk]), row = {};
+    for (const [name, k] of PERIODS){
+      row[name] = (n > k && fin(s[n-1-k]) && fin(b[n-1-k])) ? ((s[n-1]/s[n-1-k])/(b[n-1]/b[n-1-k]) - 1)*100 : NaN;
+    }
+    const v = PERIODS.map(p => row[p[0]]).filter(fin);
+    row.score = v.length ? v.reduce((a, c) => a + c, 0)/v.length : NaN;
+    rows[tk] = row;
+  }
+  return rows;
+}
+
+// ---------- dates ----------
+const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+function fmtDate(s, year){ const [y, m, d] = s.split("-").map(Number); return MON[m-1] + " " + d + (year ? ", " + y : ""); }
+function fmtMonth(s, long){ const [y, m] = s.split("-").map(Number); return MON[m-1] + (long ? " " + y : " '" + String(y).slice(2)); }
+function fridayOf(s){ const t = Date.UTC(+s.slice(0,4), +s.slice(5,7)-1, +s.slice(8,10)); const dow = new Date(t).getUTCDay();
+  return new Date(t + ((5 - dow + 7) % 7)*864e5).toISOString().slice(0, 10); }
+function localISO(d){ return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); }
+
+// ---------- Robinhood fetch ----------
+let mcpP = null;
+const getMcp = () => mcpP || (mcpP = (window.claude && window.claude.use) ? window.claude.use("mcp").catch(() => null) : Promise.resolve(null));
+const MSG = {
+  needs_reauth: "Robinhood needs to be reconnected: claude.ai → Settings → Connectors.",
+  server_not_connected: "Robinhood isn't connected. Add it in claude.ai → Settings → Connectors, then try again.",
+  selection_required: "You have more than one Robinhood connector. Pick one when claude.ai asks, then try again.",
+  not_in_manifest: "Robinhood isn't allowed for this page. Allow it when claude.ai asks, then try again.",
+  approval_required: "Robinhood needs your approval for this page. Press the button again and choose Allow.",
+  blocked_by_policy: "The Robinhood price history tool isn't available for this page.",
+  not_granted: "Connectors aren't available in this view. Open the page on claude.ai.",
+  capability_disabled: "Connectors aren't available in this view. Open the page on claude.ai.",
+  held_export: "Connectors can't run on this copy of the page."
+};
+function parseResults(res){
+  let p = res && res.payload;
+  if (typeof p === "string") { try { p = JSON.parse(p); } catch (e) { p = null; } }
+  let r = p && (p.data ? p.data.results : p.results);
+  if (!r && res && Array.isArray(res.content)){
+    r = [];
+    for (const b of res.content) if (b.type === "text") { try { const j = JSON.parse(b.text); r.push(...((j.data && j.data.results) || j.results || [])); } catch (e) {} }
+  }
+  return Array.isArray(r) ? r : [];
+}
+async function callHist(mcp, symbols, input, onDone){
+  try {
+    const res = await mcp.callTool("Robinhood", "get_equity_historicals", {...input, symbols}, {cache:false});
+    onDone(symbols.length);
+    return parseResults(res);
+  } catch (e) {
+    const code = e && e.code;
+    if (code === "response_too_large" && symbols.length > 1){
+      const h = Math.ceil(symbols.length/2);
+      return [...await callHist(mcp, symbols.slice(0, h), input, onDone), ...await callHist(mcp, symbols.slice(h), input, onDone)];
+    }
+    if (e && e.retryable && !e._retried){
+      await new Promise(r => setTimeout(r, Math.min(e.retryAfterMs || 0, 15000) + 800 + Math.random()*1200));
+      try { const res = await mcp.callTool("Robinhood", "get_equity_historicals", {...input, symbols}, {cache:false}); onDone(symbols.length); return parseResults(res); }
+      catch (e2) { e2._retried = true; throw e2; }
+    }
+    throw e;
+  }
+}
+function chunk(a, n){ const o = []; for (let i = 0; i < a.length; i += n) o.push(a.slice(i, i+n)); return o; }
+
+async function pull(){
+  const btn = $("pull"), st = $("status"), bar = $("bar");
+  btn.disabled = true; st.className = ""; bar.style.display = "block"; bar.firstElementChild.style.width = "0";
+  st.textContent = "Connecting to Robinhood…";
+  try {
+    const mcp = await getMcp();
+    if (!mcp) throw {code:"not_granted"};
+    const today = new Date(), tomorrow = new Date(today.getTime() + 864e5);
+    const dStart = new Date(today.getTime() - 940*864e5);
+    const daily = {interval:"day", adjustment_type:"all", start_time:localISO(dStart), end_time:localISO(tomorrow)};
+    const monthly = {interval:"month", adjustment_type:"all", start_time:(today.getFullYear()-10) + "-01-01", end_time:localISO(tomorrow)};
+    const total = ALL.length*2; let done = 0;
+    const tick = n => { done += n; bar.firstElementChild.style.width = Math.round(100*done/total) + "%";
+      st.textContent = "Fetching closes… " + Math.min(done, total) + " of " + total + " series"; };
+    const jobs = [...chunk(ALL, 8).map(c => [c, daily]), ...chunk(ALL, 26).map(c => [c, monthly])];
+    const out = [];
+    let next = 0;
+    async function worker(){ while (next < jobs.length){ const [c, inp] = jobs[next++]; out.push([inp.interval, await callHist(mcp, c, inp, tick)]); } }
+    await Promise.all([worker(), worker(), worker()]);
+    const D = {}, M = {};
+    for (const [iv, results] of out) for (const r of results){
+      const tgt = iv === "day" ? D : M, m = tgt[r.symbol] || (tgt[r.symbol] = {});
+      for (const b of (r.bars || [])) if (!b.interpolated){ const v = parseFloat(b.close_price); if (fin(v)) m[b.begins_at.slice(0, iv === "day" ? 10 : 7)] = v; }
+    }
+    if (!D[BENCH] || !M[BENCH]) throw {code:"tool_error", message:"Robinhood returned no SPY history."};
+    const dates = Object.keys(D[BENCH]).sort(), months = Object.keys(M[BENCH]).sort();
+    const pack = (src, keys) => { const c = {}; for (const tk of ALL) if (src[tk]) c[tk] = keys.map(k => src[tk][k] != null ? +src[tk][k].toFixed(4) : null); return c; };
+    const next_ = {fetchedAt: Date.now(), daily:{dates, c:pack(D, dates)}, monthly:{months, c:pack(M, months)},
+      missing: ALL.filter(tk => !D[tk])};
+    data = next_;
+    try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {}
+    for (const k in cacheTF) delete cacheTF[k];
+    renderAll();
+  } catch (e) {
+    const code = e && e.code;
+    st.className = "err";
+    st.textContent = (MSG[code] || ("Robinhood request failed" + (e && e.message ? ": " + e.message : "."))) + (data ? " Showing the data you pulled earlier." : "");
+    bar.style.display = "none"; btn.disabled = false;
+    return;
+  }
+  bar.style.display = "none"; btn.disabled = false;
+}
+
+function statusLine(){
+  if (!data) return "No data loaded yet.";
+  const d = data.daily.dates, last = d[d.length-1];
+  const when = new Date(data.fetchedAt);
+  let s = "Closes through " + fmtDate(last, true) + " · pulled " + when.toLocaleString([], {month:"short", day:"numeric", hour:"numeric", minute:"2-digit"});
+  const ms = data.missing || [];
+  if (ms.length) s += " · no Robinhood data for " + ms.slice(0, 5).join(", ") + (ms.length > 5 ? " and " + (ms.length - 5) + " more" : "");
+  return s;
+}
+
+// ---------- charts ----------
+function axisRange(vals){ let dev = 1.5; for (const v of vals) dev = Math.max(dev, Math.abs(v - 100)); dev *= 1.15; return [100 - dev, 100 + dev]; }
+function placeLabels(heads, xr, yr, W, H){
+  const sx = W/(xr[1]-xr[0]), sy = H/(yr[1]-yr[0]);
+  const px = (x, y) => [(x - xr[0])*sx, (yr[1] - y)*sy];
+  const hp = heads.map(h => px(h.pts[h.pts.length-1].x, h.pts[h.pts.length-1].y));
+  const tp = heads.flatMap(h => h.pts.map(p => px(p.x, p.y)));
+  const ov = (a, b) => { const w = Math.min(a[2], b[2]) - Math.max(a[0], b[0]), h = Math.min(a[3], b[3]) - Math.max(a[1], b[1]); return w > 0 && h > 0 ? w*h : 0; };
+  const crowd = i => -hp.filter((p, j) => j !== i && Math.abs(p[0]-hp[i][0]) < 70 && Math.abs(p[1]-hp[i][1]) < 30).length;
+  const order = heads.map((_, i) => i).sort((a, b) => crowd(a) - crowd(b));
+  const placed = [], res = [];
+  for (const i of order){
+    const w = 7.6*heads[i].text.length + 6, lh = 16, [hx, hy] = hp[i];
+    const base = [[w/2+9,-12],[-(w/2+9),-12],[w/2+9,12],[-(w/2+9),12],[w/2+11,0],[-(w/2+11),0],[0,-19],[0,19]];
+    let best = null;
+    for (const sc of [1, 1.7, 2.4, 3.2]){
+      for (const [dx, dy] of base){
+        const cx = hx + dx*sc, cy = hy + dy*sc, box = [cx - w/2, cy - lh/2, cx + w/2, cy + lh/2];
+        let cost = 0;
+        for (const p of placed) cost += ov(box, p)*20;
+        for (const [x, y] of hp) cost += ov(box, [x-9, y-9, x+9, y+9])*20;
+        for (const [x, y] of tp) if (x >= box[0] && x <= box[2] && y >= box[1] && y <= box[3]) cost += 15;
+        if (box[0] < 0 || box[2] > W || box[1] < 0 || box[3] > H) cost += 5000;
+        cost += (sc - 1)*40;
+        if (!best || cost < best[0]) best = [cost, cx, cy, box, sc > 1];
+      }
+      if (best[0] < 1) break;
+    }
+    placed.push(best[3]);
+    res[i] = {x: xr[0] + best[1]/sx, y: yr[1] - best[2]/sy, leader: best[4]};
+  }
+  return res;
+}
+
+function drawRRG(el, tl, title, reference){
+  const keys = Object.keys(tl);
+  Plotly.purge(el); el.textContent = "";
+  if (!keys.length){ el.textContent = "Not enough history for this view yet."; return; }
+  const ink = css("--ink"), muted = css("--muted"), panel = css("--panel"), grid = css("--grid"), axis = css("--axis");
+  const all = keys.flatMap(k => tl[k]);
+  const xr = axisRange(all.map(p => p.x)), yr = axisRange(all.map(p => p.y));
+  const W = el.clientWidth, narrow = W < 760;
+  const quad = {Improving:[xr[0],100,100,yr[1],"left","top"],Leading:[100,xr[1],100,yr[1],"right","top"],Lagging:[xr[0],100,yr[0],100,"left","bottom"],Weakening:[100,xr[1],yr[0],100,"right","bottom"]};
+  const shapes = [], ann = [];
+  for (const q in quad){ const [x0, x1, y0, y1, xa, ya] = quad[q];
+    shapes.push({type:"rect", x0, x1, y0, y1, layer:"below", line:{width:0}, fillcolor:css(QVAR[q][0])});
+    ann.push({x: xa === "left" ? x0 : x1, y: ya === "top" ? y1 : y0, text:"<b>" + q.toUpperCase() + "</b>", showarrow:false, xanchor:xa, yanchor:ya,
+      xshift: xa === "left" ? 8 : -8, yshift: ya === "top" ? -6 : 6, font:{size:12, color:css(QVAR[q][1])}}); }
+  shapes.push({type:"line", x0:xr[0], x1:xr[1], y0:100, y1:100, line:{color:axis, width:1}}, {type:"line", x0:100, x1:100, y0:yr[0], y1:yr[1], line:{color:axis, width:1}});
+  const traces = [], heads = []; let i = 0;
+  for (const tk of keys){
+    const pts = tl[tk], n = pts.length, ref = tk === reference;
+    const st = ref ? {c:muted, dash:"dot", sym:"square"} : {c:PALETTE[i % 8], dash: i >= 8 ? "dash" : "solid", sym: i >= 8 ? "diamond" : "circle"};
+    if (!ref) i++;
+    traces.push({x:pts.map(p => p.x), y:pts.map(p => p.y), mode:"lines+markers", type:"scatter",
+      name: tk + (ref ? " (sector)" : "") + " · " + (NAMES[tk] || ""), legendgroup:tk,
+      line:{color:st.c, width:2, dash:st.dash, shape:"spline", smoothing:0.6},
+      marker:{size:pts.map((_, j) => j === n-1 ? 13 : 6), opacity:pts.map((_, j) => j === n-1 ? 1 : 0.35 + 0.55*j/Math.max(n-2, 1)), color:st.c, symbol:st.sym,
+        line:{color:panel, width:pts.map((_, j) => j === n-1 ? 2 : 0)}},
+      customdata:pts.map(p => [p.d, quadrant(p.x, p.y)]),
+      hovertemplate:"<b>" + esc(tk) + "</b> " + esc(NAMES[tk] || "") + "<br>%{customdata[0]}<br>RS-Ratio %{x:.2f}<br>RS-Momentum %{y:.2f}<br>%{customdata[1]}<extra></extra>"});
+    heads.push({tk, text:tk, pts, c:st.c});
+  }
+  const H = narrow ? Math.max(380, Math.min(520, W*1.05)) : 600;
+  const layout = {title:{text:title, font:{size:15, color:ink, family:"Red Hat Display, sans-serif"}, x:0, xanchor:"left"},
+    height: H + (narrow ? 40 + 22*Math.ceil(keys.length/3) : 0),
+    paper_bgcolor:panel, plot_bgcolor:panel, font:{color:muted, family:"Red Hat Text, sans-serif"},
+    margin:{l:56, r:12, t:46, b:narrow ? 40 : 50}, shapes, annotations:ann, hovermode:"closest",
+    xaxis:{title:{text:"RS-Ratio"}, range:xr, gridcolor:grid, zeroline:false, showline:true, linecolor:axis, fixedrange:true},
+    yaxis:{title:{text:"RS-Momentum"}, range:yr, gridcolor:grid, zeroline:false, showline:true, linecolor:axis, fixedrange:true},
+    legend: narrow ? {orientation:"h", x:0, y:-0.12, yanchor:"top", font:{size:11, color:ink}} : {x:1.01, y:1, font:{size:11, color:ink}, title:{text:"Click to hide · double-click to isolate", font:{size:10}}},
+    hoverlabel:{bgcolor:panel, font:{color:ink}}};
+  Plotly.newPlot(el, traces, layout, {displayModeBar:false, responsive:false}).then(gd => {
+    const sz = gd._fullLayout._size, pos = placeLabels(heads, xr, yr, sz.w, sz.h), extra = [];
+    heads.forEach((h, k) => { const p = pos[k], last = h.pts[h.pts.length-1];
+      if (p.leader) extra.push({x:[last.x, p.x], y:[last.y, p.y], mode:"lines", line:{color:h.c, width:1.5}, legendgroup:h.tk, showlegend:false, hoverinfo:"skip"});
+      extra.push({x:[p.x], y:[p.y], mode:"text", text:["<b>" + esc(h.text) + "</b>"], textposition:"middle center", textfont:{size:12, color:ink}, legendgroup:h.tk, showlegend:false, hoverinfo:"skip"}); });
+    Plotly.addTraces(gd, extra);
+  });
+}
+
+// ---------- tables ----------
+function cellBg(v){ if (!fin(v)) return ""; const dark = document.documentElement.dataset.theme === "dark" || (!document.documentElement.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches);
+  const a = (Math.min(Math.abs(v)/10, 1)*0.55 + 0.05).toFixed(2);
+  const rgb = v > 0 ? (dark ? "70,150,245" : "37,125,224") : (dark ? "250,95,95" : "236,70,71");
+  return "background:rgba(" + rgb + "," + a + ")"; }
+const pct = v => fin(v) ? (v > 0 ? "+" : "") + v.toFixed(2) + "%" : "—";
+function tableHTML(id, rows, quads, sortKey, dir){
+  const cols = [["tk","Ticker"],["name","Name"],...PERIODS.map(p => [p[0], p[0]]),["score","RS score"],["quad","RRG " + prefs.tf.toLowerCase()]];
+  const list = Object.keys(rows).map(tk => ({tk, name:NAMES[tk] || "", ...rows[tk], quad:quads[tk] || "n/a"}));
+  const qo = {Leading:0, Weakening:1, Improving:2, Lagging:3, "n/a":4};
+  list.sort((a, b) => { let x = a[sortKey], y = b[sortKey];
+    if (sortKey === "quad") { x = qo[x]; y = qo[y]; }
+    if (typeof x === "string") return dir*x.localeCompare(y);
+    if (!fin(x)) return 1; if (!fin(y)) return -1; return dir*(y - x); });
+  const head = "<thead><tr>" + cols.map(([k, l]) => "<th><button type=\"button\" data-t=\"" + id + "\" data-k=\"" + k + "\"" + (k === sortKey ? " data-dir=\"" + (dir > 0 ? "▼" : "▲") + "\"" : "") + ">" + esc(l) + "</button></th>").join("") + "</tr></thead>";
+  const body = list.map(r => "<tr><td class=\"tk\">" + esc(r.tk) + "</td><td>" + esc(r.name) + "</td>" +
+    PERIODS.map(p => "<td style=\"" + cellBg(r[p[0]]) + "\">" + pct(r[p[0]]) + "</td>").join("") +
+    "<td style=\"" + cellBg(r.score) + "\">" + (fin(r.score) ? (r.score > 0 ? "+" : "") + r.score.toFixed(2) : "—") + "</td>" +
+    "<td class=\"qc\" style=\"" + (QVAR[r.quad] ? "background:" + css(QVAR[r.quad][0]) + ";color:" + css(QVAR[r.quad][1]) : "") + "\">" + esc(r.quad) + "</td></tr>").join("");
+  return "<table class=\"stack\">" + head + "<tbody>" + body + "</tbody></table>";
+}
+const sorts = {};
+document.addEventListener("click", e => { const b = e.target.closest("th button"); if (!b) return;
+  const id = b.dataset.t, k = b.dataset.k, s = sorts[id] || {k:"score", dir:1};
+  sorts[id] = s.k === k ? {k, dir:-s.dir} : {k, dir:(k === "tk" || k === "name" || k === "quad") ? -1 : 1};
+  if (id === "sec") renderSectors(); else renderIndustry(id); });
+
+// ---------- render ----------
+let secRows = {}, secQuads = {};
+function headline(byQ, tf){
+  const L = byQ.Leading, G = byQ.Lagging;
+  const list = a => a.length <= 3 ? a.join(", ").replace(/, ([^,]*)$/, " and $1") : a.slice(0, 3).join(", ") + " and " + (a.length - 3) + " more";
+  let s = tf + ": ";
+  if (L.length) s += list(L) + (L.length === 1 ? " leads" : " lead"); else s += "no sector is leading";
+  if (G.length) s += "; " + list(G) + " " + (G.length === 1 ? "lags" : "lag");
+  return s;
+}
+function renderSectors(){
+  const tf = prefs.tf, tail = tailFor(tf);
+  const tl = tails(tf, Object.keys(SECTORS), BENCH, tail);
+  secQuads = {}; const byQ = {Leading:[], Weakening:[], Lagging:[], Improving:[]};
+  for (const tk in tl){ const p = tl[tk][tl[tk].length-1], q = quadrant(p.x, p.y); secQuads[tk] = q; if (byQ[q]) byQ[q].push(tk); }
+  secRows = rsTable(Object.keys(SECTORS), BENCH);
+  $("secTitle").textContent = headline(byQ, tf);
+  const last = Object.values(tl)[0];
+  $("secSub").textContent = "Sector ETFs vs SPY · " + tf.toLowerCase() + " · " + tail + " " + TF[tf].unit + " of tail" + (last ? ", latest point " + last[last.length-1].d : "");
+  $("secQuads").innerHTML = QUADS.map(q => "<div class=\"quad q-" + q + "\"><b>" + q + "</b><span>" + (byQ[q].length ? byQ[q].map(esc).join(" ") : "—") + "</span></div>").join("");
+  drawRRG($("secChart"), tl, "Sector ETFs vs SPY", null);
+  const s = sorts.sec || {k:"score", dir:1};
+  $("secTable").innerHTML = tableHTML("sec", secRows, secQuads, s.k, s.dir);
+}
+function industryBench(sec){ return prefs.ibench === "parent" ? sec : BENCH; }
+function renderIndustry(sec){
+  const det = document.querySelector("details[data-sec=\"" + sec + "\"]"); if (!det || !det.open) return;
+  const tf = prefs.tf, tail = tailFor(tf), bm = industryBench(sec);
+  const tickers = Object.keys(INDUSTRIES[sec]);
+  const tl = tails(tf, bm === BENCH ? [...tickers, sec] : tickers, bm, tail);
+  const quads = {}; for (const tk in tl){ const p = tl[tk][tl[tk].length-1]; quads[tk] = quadrant(p.x, p.y); }
+  drawRRG(det.querySelector(".chart"), tl, sec + " industries vs " + bm, bm === BENCH ? sec : null);
+  const s = sorts[sec] || {k:"score", dir:1};
+  det.querySelector(".tablewrap").innerHTML = tableHTML(sec, rsTable(tickers, bm), quads, s.k, s.dir);
+}
+function renderIndustryList(){
+  const order = Object.keys(SECTORS).sort((a, b) => (fin(secRows[b] && secRows[b].score) ? secRows[b].score : -1e9) - (fin(secRows[a] && secRows[a].score) ? secRows[a].score : -1e9));
+  const open = new Set([...document.querySelectorAll("#industries details[open]")].map(d => d.dataset.sec));
+  $("industries").innerHTML = order.map(sec => { const q = secQuads[sec] || "n/a", r = secRows[sec] || {};
+    const pill = QVAR[q] ? "<span class=\"pill\" style=\"background:" + css(QVAR[q][0]) + ";color:" + css(QVAR[q][1]) + "\">" + q + "</span>" : "";
+    return "<details data-sec=\"" + sec + "\"" + (open.has(sec) ? " open" : "") + "><summary><h3>" + sec + " · " + esc(SECTORS[sec]) + "</h3>" + pill +
+      "<span class=\"meta\">RS score " + (fin(r.score) ? (r.score > 0 ? "+" : "") + r.score.toFixed(2) : "—") + " · " + Object.keys(INDUSTRIES[sec]).join(", ") + "</span></summary>" +
+      "<div class=\"dbody\"><div class=\"chart\"></div><div class=\"tablewrap scroll\"></div></div></details>"; }).join("");
+  $("indSub").textContent = "Ordered by sector RS score. " + (prefs.ibench === "parent" ? "Industries are measured against their parent sector ETF." : "Industries are measured against SPY; the parent sector is the gray dotted tail.");
+  for (const d of document.querySelectorAll("#industries details")){
+    d.addEventListener("toggle", () => { if (d.open) renderIndustry(d.dataset.sec); });
+    if (d.open) renderIndustry(d.dataset.sec);
+  }
+}
+function syncControls(){
+  for (const b of document.querySelectorAll("#tf button")) b.setAttribute("aria-pressed", String(b.dataset.tf === prefs.tf));
+  const t = $("tail"); t.max = TF[prefs.tf].max; t.value = tailFor(prefs.tf); $("tailv").textContent = t.value + " " + TF[prefs.tf].unit;
+  $("ibench").value = prefs.ibench;
+}
+function renderAll(){
+  syncControls();
+  $("status").textContent = statusLine(); $("status").className = "";
+  if (!data){ $("empty").hidden = false; $("content").hidden = true; return; }
+  $("empty").hidden = true; $("content").hidden = false;
+  $("pull").textContent = "Pull fresh data from Robinhood";
+  renderSectors(); renderIndustryList();
+}
+
+// ---------- events ----------
+$("pull").addEventListener("click", pull);
+for (const b of document.querySelectorAll("#tf button")) b.addEventListener("click", () => { prefs.tf = b.dataset.tf; savePrefs(); renderAll(); });
+$("tail").addEventListener("input", e => { $("tailv").textContent = e.target.value + " " + TF[prefs.tf].unit; });
+$("tail").addEventListener("change", e => { prefs.tails[prefs.tf] = +e.target.value; savePrefs(); if (data){ renderSectors(); for (const s in SECTORS) renderIndustry(s); } });
+$("ibench").addEventListener("change", e => { prefs.ibench = e.target.value; savePrefs(); if (data) renderIndustryList(); });
+let lastW = 0, rt = null;
+const ro = new ResizeObserver(() => { const w = $("main").clientWidth; if (Math.abs(w - lastW) < 40) return; lastW = w;
+  clearTimeout(rt); rt = setTimeout(() => { if (data && !$("content").hidden){ renderSectors(); for (const s in SECTORS) renderIndustry(s); } }, 250); });
+ro.observe($("main"));
+const mo = new MutationObserver(() => { if (data) renderAll(); });
+mo.observe(document.documentElement, {attributes:true, attributeFilter:["data-theme"]});
+renderAll();
+}
+</script>
+</body>
+</html>
