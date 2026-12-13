@@ -41,6 +41,62 @@ def _axis_range(values, pad=0.15, minimum=1.5):
     return [100 - dev, 100 + dev]
 
 
+def _place_labels(heads, xr, yr, height, plot_w=780.0, char_w=7.6, label_h=16.0):
+    """Choose a label position for each tail head that avoids other labels and markers.
+
+    Works in approximate pixels (the chart is responsive, so plot_w is a typical
+    width). Tries offsets around the head, nearest first; returns, per head,
+    (x, y, needs_leader_line) in data coordinates.
+    """
+    plot_h = height - 110.0
+    sx = plot_w / (xr[1] - xr[0])
+    sy = plot_h / (yr[1] - yr[0])
+
+    def px(x, y):
+        return (x - xr[0]) * sx, (yr[1] - y) * sy
+
+    head_px = [px(h[2]["ratio"].iloc[-1], h[2]["momentum"].iloc[-1]) for h in heads]
+    tail_px = [px(x, y) for h in heads for x, y in zip(h[2]["ratio"], h[2]["momentum"])]
+
+    def overlap(a, b):  # boxes as (x0, y0, x1, y1)
+        w = min(a[2], b[2]) - max(a[0], b[0])
+        h = min(a[3], b[3]) - max(a[1], b[1])
+        return w * h if w > 0 and h > 0 else 0.0
+
+    # Crowded heads first, so they get the best spots
+    def crowd(i):
+        hx, hy = head_px[i]
+        return -sum(1 for j, (x, y) in enumerate(head_px) if j != i and abs(x - hx) < 70 and abs(y - hy) < 30)
+    order = sorted(range(len(heads)), key=crowd)
+
+    placed, result = [], [None] * len(heads)
+    for i in order:
+        text = heads[i][1]
+        w = char_w * len(text) + 6
+        hx, hy = head_px[i]
+        base = [(w / 2 + 9, -12), (-(w / 2 + 9), -12), (w / 2 + 9, 12), (-(w / 2 + 9), 12),
+                (w / 2 + 11, 0), (-(w / 2 + 11), 0), (0, -19), (0, 19)]
+        best = None
+        for scale in (1.0, 1.7, 2.4, 3.2):
+            for dx, dy in base:
+                cx, cy = hx + dx * scale, hy + dy * scale
+                box = (cx - w / 2, cy - label_h / 2, cx + w / 2, cy + label_h / 2)
+                cost = sum(overlap(box, p) for p in placed) * 20
+                cost += sum(overlap(box, (x - 9, y - 9, x + 9, y + 9)) for x, y in head_px) * 20
+                cost += sum(1 for x, y in tail_px if box[0] <= x <= box[2] and box[1] <= y <= box[3]) * 15
+                if box[0] < 0 or box[2] > plot_w or box[1] < 0 or box[3] > plot_h:
+                    cost += 5000
+                cost += (scale - 1) * 40  # prefer staying close
+                if best is None or cost < best[0]:
+                    best = (cost, cx, cy, box, scale > 1.0)
+            if best[0] < 1:  # a clean spot at this distance
+                break
+        _, cx, cy, box, leader = best
+        placed.append(box)
+        result[i] = (xr[0] + cx / sx, yr[1] - cy / sy, leader)
+    return result
+
+
 def rrg_figure(tails: dict, names: dict, title: str, reference: str | None = None,
                height: int = 620) -> go.Figure:
     """Build an RRG chart.
@@ -77,15 +133,17 @@ def rrg_figure(tails: dict, names: dict, title: str, reference: str | None = Non
     fig.add_vline(x=100, line=dict(color="#9a9a9a", width=1))
 
     i = 0
+    heads = []
     for tk, df in tails.items():
         is_ref = tk == reference
         if is_ref:
             style = {"color": REFERENCE_COLOR, "dash": "dot", "symbol": "square"}
             label = f"{tk} (sector)"
+            label_text = tk
         else:
             style = series_style(i)
             i += 1
-            label = tk
+            label = label_text = tk
         n = len(df)
         sizes = [6] * (n - 1) + [13]
         opac = list(np.linspace(0.35, 0.9, max(n - 1, 1)))[: n - 1] + [1.0]
@@ -104,17 +162,19 @@ def rrg_figure(tails: dict, names: dict, title: str, reference: str | None = Non
                            "<br>RS-Ratio %{x:.2f}<br>RS-Momentum %{y:.2f}"
                            "<br>%{customdata[1]}<extra></extra>"),
         ))
-        # Direct label at the head of the tail (flipped left near the right edge)
+        heads.append((tk, label_text, df, style["color"]))
+
+    # Direct labels at the head of each tail, placed so they don't collide
+    for (tk, text, df, color), (lx, ly, leader) in zip(heads, _place_labels(heads, xr, yr, height)):
         hx, hy = df["ratio"].iloc[-1], df["momentum"].iloc[-1]
-        near_right = hx > xr[1] - 0.2 * (xr[1] - xr[0])
-        near_top = hy > yr[1] - 0.08 * (yr[1] - yr[0])
-        pos = ("bottom" if near_top else "top") + (" left" if near_right else " right")
+        if leader:
+            fig.add_trace(go.Scatter(
+                x=[hx, lx], y=[hy, ly], mode="lines", line=dict(color=color, width=1.5),
+                legendgroup=tk, showlegend=False, hoverinfo="skip"))
         fig.add_trace(go.Scatter(
-            x=[hx], y=[hy], mode="text",
-            text=[f"<b>{tk}</b>"], textposition=pos,
+            x=[lx], y=[ly], mode="text", text=[f"<b>{text}</b>"], textposition="middle center",
             textfont=dict(size=12, color=TEXT_PRIMARY), legendgroup=tk,
-            showlegend=False, hoverinfo="skip",
-        ))
+            showlegend=False, hoverinfo="skip"))
 
     fig.update_layout(
         title=dict(text=title, font=dict(size=15, color=TEXT_PRIMARY)),

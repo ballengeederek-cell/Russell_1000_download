@@ -42,7 +42,14 @@ tools exactly.
 
 Per-timeframe settings (`TIMEFRAMES` in `rrg.py`): weekly bars close on the last
 trading day of the week, monthly bars on the last trading day of the month; the
-current unfinished week/month is shown as the latest point.
+current unfinished week/month is shown as the latest point. The monthly
+settings (window 12, smoothing 4, momentum lag 2) were tuned on 6+ years of real
+dividend-adjusted monthly data so tails rotate cleanly instead of flipping
+quadrants every few months.
+
+Ticker labels are placed by a small collision-avoiding layout (`_place_labels`
+in `charts.py`); a label pushed away from a crowded cluster gets a thin leader
+line in its series color.
 
 Relative-strength table: `(1 + ETF return) / (1 + SPY return) - 1` over 21, 63,
 126, 189 and 252 trading days, i.e. the change in the ETF/SPY ratio.

@@ -32,7 +32,7 @@ TIMEFRAMES = {
               "msmooth": 5, "norm": 100, "unit": "days"},
     "Weekly": {"rule": "W-FRI", "tail": 12, "window": 14, "smooth": 4, "lag": 2,
                "msmooth": 3, "norm": 52, "unit": "weeks"},
-    "Monthly": {"rule": "ME", "tail": 12, "window": 10, "smooth": 3, "lag": 1,
+    "Monthly": {"rule": "ME", "tail": 12, "window": 12, "smooth": 4, "lag": 2,
                 "msmooth": 2, "norm": 36, "unit": "months"},
 }
 
