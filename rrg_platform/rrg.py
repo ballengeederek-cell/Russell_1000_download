@@ -1,13 +1,12 @@
 """Relative Rotation Graph (RRG) and relative-strength calculations.
 
 The exact JdK RS-Ratio / RS-Momentum formulas are proprietary. This module uses
-the widely used open approximation:
+the common open replication (rolling z-scores centred on 100):
 
-    RS          = price / benchmark, smoothed with an EMA
-    RS-Ratio    = 100 + (RS / its moving average - 1), scaled by its own
-                  long-run standard deviation          -> trend of relative strength
-    RS-Momentum = 100 + rate of change of RS-Ratio (EMA-smoothed), scaled by
-                  its long-run standard deviation       -> speed of that trend
+    RS          = 100 * price / benchmark, smoothed with an EMA
+    RS-Ratio    = 100 + (RS - rolling mean(RS)) / rolling std(RS)
+    RS-Momentum = 100 + (ROC - rolling mean(ROC)) / rolling std(ROC),
+                  where ROC = % rate of change of RS-Ratio over `lag` bars
 
 Both indicators are centred on 100, so the four quadrants are:
     Leading   (ratio >= 100, momentum >= 100)
@@ -21,19 +20,20 @@ import numpy as np
 import pandas as pd
 
 # Settings per timeframe (all in bars of that timeframe):
-#   tail   - points shown on the chart
-#   window - moving average the RS trend is measured against
-#   smooth - EMA span applied to raw RS
-#   lag    - bars over which RS-Ratio's rate of change is taken
-#   msmooth- EMA span applied to that rate of change
-#   norm   - lookback of the standard deviation used for scaling
+#   tail    - points shown on the chart
+#   smooth  - EMA span applied to raw RS
+#   window  - rolling z-score window for RS-Ratio
+#   lag     - bars over which RS-Ratio's rate of change is taken
+#   mwindow - rolling z-score window for RS-Momentum
+# Daily follows the common 50-period replication; weekly and monthly use shorter
+# windows that fit the available history and rotated most cleanly on real data.
 TIMEFRAMES = {
-    "Daily": {"rule": None, "tail": 20, "window": 20, "smooth": 10, "lag": 5,
-              "msmooth": 5, "norm": 100, "unit": "days"},
-    "Weekly": {"rule": "W-FRI", "tail": 12, "window": 14, "smooth": 4, "lag": 2,
-               "msmooth": 3, "norm": 52, "unit": "weeks"},
-    "Monthly": {"rule": "ME", "tail": 12, "window": 12, "smooth": 4, "lag": 2,
-                "msmooth": 2, "norm": 36, "unit": "months"},
+    "Daily": {"rule": None, "tail": 20, "smooth": 14, "window": 50, "lag": 5,
+              "mwindow": 50, "unit": "days"},
+    "Weekly": {"rule": "W-FRI", "tail": 12, "smooth": 14, "window": 26, "lag": 2,
+               "mwindow": 26, "unit": "weeks"},
+    "Monthly": {"rule": "ME", "tail": 12, "smooth": 10, "window": 24, "lag": 2,
+                "mwindow": 24, "unit": "months"},
 }
 
 # Lookbacks for the relative-strength tables, in trading days
@@ -63,23 +63,20 @@ def resample(prices: pd.DataFrame, timeframe: str) -> pd.DataFrame:
     return out.dropna(how="all")
 
 
-def _scaled(s: pd.DataFrame, norm: int) -> pd.DataFrame:
-    std = s.rolling(norm, min_periods=max(norm // 2, 5)).std()
-    return s / std.replace(0, np.nan)
+def _zscore(s: pd.DataFrame, n: int) -> pd.DataFrame:
+    roll = s.rolling(n, min_periods=n)
+    return (s - roll.mean()) / roll.std().replace(0, np.nan)
 
 
-def rrg_components(prices: pd.DataFrame, benchmark: pd.Series, window: int = 14,
-                   smooth: int = 3, lag: int = 1, msmooth: int = 1, norm: int = 52):
+def rrg_components(prices: pd.DataFrame, benchmark: pd.Series, window: int = 50,
+                   smooth: int = 14, lag: int = 1, mwindow: int | None = None):
     """Return (rs_ratio, rs_momentum) DataFrames, one column per ticker."""
-    rs = prices.div(benchmark, axis=0)
+    rs = prices.div(benchmark, axis=0) * 100
     if smooth > 1:
         rs = rs.ewm(span=smooth, adjust=False).mean()
-    dev = rs / rs.rolling(window).mean() - 1
-    rs_ratio = 100 + _scaled(dev, norm)
-    roc = rs_ratio.diff(lag)
-    if msmooth > 1:
-        roc = roc.ewm(span=msmooth, adjust=False).mean()
-    rs_momentum = 100 + _scaled(roc, norm)
+    rs_ratio = 100 + _zscore(rs, window)
+    roc = (rs_ratio / rs_ratio.shift(lag) - 1) * 100
+    rs_momentum = 100 + _zscore(roc, mwindow or window)
     return rs_ratio, rs_momentum
 
 
@@ -106,7 +103,7 @@ def rrg_tails(prices: pd.DataFrame, benchmark: pd.Series, timeframe: str,
     joined = resample(prices.join(benchmark.rename("__bench__"), how="inner"), timeframe)
     bench = joined.pop("__bench__")
     ratio, mom = rrg_components(joined, bench, window=window, smooth=smooth,
-                                lag=cfg["lag"], msmooth=cfg["msmooth"], norm=cfg["norm"])
+                                lag=cfg["lag"], mwindow=window)
     tails = {}
     for t in joined.columns:
         df = pd.DataFrame({"ratio": ratio[t], "momentum": mom[t]}).dropna()

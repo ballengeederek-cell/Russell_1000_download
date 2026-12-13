@@ -36,16 +36,16 @@ tools exactly.
 
 | Step | Formula |
 |---|---|
-| Relative strength | `RS = ETF / benchmark`, EMA-smoothed |
-| RS-Ratio (x-axis) | `100 + (RS / SMA(RS, window) - 1)`, scaled by its rolling std |
-| RS-Momentum (y-axis) | `100 + EMA(change in RS-Ratio over lag bars)`, scaled by its rolling std |
+| Relative strength | `RS = 100 * ETF / benchmark`, EMA-smoothed |
+| RS-Ratio (x-axis) | `100 + (RS - rolling mean(RS)) / rolling std(RS)` (rolling z-score) |
+| RS-Momentum (y-axis) | `100 + z-score of the % rate of change of RS-Ratio over lag bars` |
 
-Per-timeframe settings (`TIMEFRAMES` in `rrg.py`): weekly bars close on the last
-trading day of the week, monthly bars on the last trading day of the month; the
-current unfinished week/month is shown as the latest point. The monthly
-settings (window 12, smoothing 4, momentum lag 2) were tuned on 6+ years of real
-dividend-adjusted monthly data so tails rotate cleanly instead of flipping
-quadrants every few months.
+Settings (`TIMEFRAMES` in `rrg.py`, EMA / z-score window / ROC lag): daily
+14 / 50 / 5, weekly 14 / 26 / 2, monthly 10 / 24 / 2. Daily follows the common
+50-period open replication; the weekly and monthly windows are shorter to fit the
+available history and gave the cleanest clockwise rotation on real data. Weekly
+bars close on the last trading day of the week, monthly bars on the last trading
+day of the month; the current unfinished week/month is shown as the latest point.
 
 Ticker labels are placed by a small collision-avoiding layout (`_place_labels`
 in `charts.py`); a label pushed away from a crowded cluster gets a thin leader

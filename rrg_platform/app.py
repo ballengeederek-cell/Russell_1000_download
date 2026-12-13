@@ -38,7 +38,7 @@ industry_bench = st.sidebar.radio(
     help="Industry RRGs and tables measure strength against SPY, or against "
          "their own sector ETF (e.g. SMH vs XLK).")
 with st.sidebar.expander("Advanced"):
-    window = st.number_input("Normalization window (bars)", 5, 52, cfg["window"],
+    window = st.number_input("Z-score window (bars)", 10, 100, cfg["window"],
                              key=f"win_{timeframe}")
     smooth = st.number_input("RS smoothing (EMA bars)", 1, 30, cfg["smooth"],
                              key=f"sm_{timeframe}")
@@ -87,7 +87,8 @@ with st.expander("How to read an RRG"):
         "rotate **clockwise** through them.\n"
         "- Each tail shows the last N bars; the large marker is the latest bar.\n"
         "- RS-Ratio/RS-Momentum here are open approximations of the proprietary "
-        "JdK indicators (normalized relative-strength trend and its rate of change), so "
+        "JdK indicators (rolling z-scores of smoothed relative strength and of its "
+        "rate of change, centred on 100), so "
         "values differ slightly from commercial RRG tools."
     )
 

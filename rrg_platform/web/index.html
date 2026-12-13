@@ -129,8 +129,8 @@ footer{padding:0 16px 40px}
 </div></main>
 
 <footer><div class="wrap note">
-  <p><b>How the graph is computed.</b> RS = ETF ÷ benchmark, EMA-smoothed. RS-Ratio = 100 + (RS ÷ its moving average − 1), scaled by its rolling standard deviation. RS-Momentum = 100 + EMA of the change in RS-Ratio, scaled the same way. This is an open approximation of the proprietary JdK indicators, so positions will be close to but not identical with StockCharts.</p>
-  <p>Settings in bars (window / smoothing / momentum lag / scaling lookback): daily 20 / 10 / 5 / 100, weekly 14 / 4 / 2 / 52, monthly 12 / 4 / 2 / 36. Weekly bars are built from daily closes ending Friday; the current week and month are shown up to the latest close. Closes are split- and dividend-adjusted.</p>
+  <p><b>How the graph is computed.</b> RS = 100 × ETF ÷ benchmark, smoothed with an EMA. RS-Ratio = 100 + rolling z-score of smoothed RS. RS-Momentum = 100 + rolling z-score of RS-Ratio's percent rate of change. This is the common open replication of the proprietary JdK indicators, so positions will be close to but not identical with StockCharts.</p>
+  <p>Settings in bars (EMA / z-score window / rate-of-change lag): daily 14 / 50 / 5, weekly 14 / 26 / 2, monthly 10 / 24 / 2. Weekly bars are built from daily closes ending Friday; the current week and month are shown up to the latest close. Closes are split- and dividend-adjusted.</p>
 </div></footer>
 
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
@@ -157,9 +157,9 @@ for (const g of Object.values(INDUSTRIES)) Object.assign(NAMES, g);
 const ALL = [BENCH, ...Object.keys(SECTORS), ...Object.values(INDUSTRIES).flatMap(g => Object.keys(g))];
 
 const TF = {
-  Daily:  {tail:20, window:20, smooth:10, lag:5, msmooth:5, norm:100, unit:"days", max:60},
-  Weekly: {tail:12, window:14, smooth:4,  lag:2, msmooth:3, norm:52,  unit:"weeks", max:52},
-  Monthly:{tail:12, window:12, smooth:4,  lag:2, msmooth:2, norm:36,  unit:"months", max:36}
+  Daily:  {tail:20, smooth:14, window:50, lag:5, unit:"days", max:60},
+  Weekly: {tail:12, smooth:14, window:26, lag:2, unit:"weeks", max:52},
+  Monthly:{tail:12, smooth:10, window:24, lag:2, unit:"months", max:36}
 };
 const PERIODS = [["1M",21],["3M",63],["6M",126],["9M",189],["12M",252]];
 const PALETTE = ["#257de0","#f47230","#00b894","#f2a600","#ee7fac","#008a17","#6a4ce2","#ec4647"];
@@ -190,16 +190,12 @@ function rollMean(a, w){ return a.map((_, i) => { if (i < w-1) return NaN; let s
 function rollStd(a, n, minp){ return a.map((_, i) => { let s = 0, s2 = 0, k = 0;
   for (let j = Math.max(0, i-n+1); j <= i; j++) if (fin(a[j])) { s += a[j]; s2 += a[j]*a[j]; k++; }
   if (k < Math.max(minp, 2)) return NaN; const v = (s2 - s*s/k)/(k-1); return v > 0 ? Math.sqrt(v) : NaN; }); }
-function diff(a, lag){ return a.map((v, i) => i >= lag ? v - a[i-lag] : NaN); }
-function scaled(a, norm){ const sd = rollStd(a, norm, Math.max(Math.floor(norm/2), 5)); return a.map((v, i) => v/sd[i]); }
+function zscore(a, n){ const mu = rollMean(a, n), sd = rollStd(a, n, n); return a.map((v, i) => (v - mu[i])/sd[i]); }
 function components(px, bm, cfg){
-  let rs = px.map((v, i) => v/bm[i]);
-  rs = ema(rs, cfg.smooth);
-  const ma = rollMean(rs, cfg.window);
-  const dev = rs.map((v, i) => v/ma[i] - 1);
-  const ratio = scaled(dev, cfg.norm).map(v => 100 + v);
-  const roc = ema(diff(ratio, cfg.lag), cfg.msmooth);
-  const mom = scaled(roc, cfg.norm).map(v => 100 + v);
+  const rs = ema(px.map((v, i) => 100*v/bm[i]), cfg.smooth);
+  const ratio = zscore(rs, cfg.window).map(v => 100 + v);
+  const roc = ratio.map((v, i) => i >= cfg.lag ? (v/ratio[i-cfg.lag] - 1)*100 : NaN);
+  const mom = zscore(roc, cfg.window).map(v => 100 + v);
   return [ratio, mom];
 }
 function quadrant(r, m){ if (!fin(r) || !fin(m)) return "n/a";
