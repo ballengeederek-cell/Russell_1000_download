@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sector relative strength</title>
-<meta name="claude:search" content="An interactive relative-strength app for the 11 S&amp;P sector ETFs and their industry ETFs, measured against SPY. A button pulls fresh daily and monthly closes from the viewer's Robinhood connector; line charts show each ETF's performance relative to SPY over a chosen lookback, rebased to a horizontal zero line, with 1 to 12 month relative-strength tables. Navy header band, white panels, magenta accent; similar to a relative strength or ratio chart.">
+<meta name="claude:search" content="An interactive relative-strength app for the 11 S&amp;P sector ETFs and their industry ETFs, measured against SPY. A button pulls fresh daily and monthly closes from the viewer's Robinhood connector; line charts show each ETF's performance relative to SPY over a chosen lookback, rebased to a horizontal zero line, with 1 to 12 month relative-strength tables; tapping an industry ETF lists its major holdings that average over $100M a day in dollar volume, with their own RS chart. Navy header band, white panels, magenta accent; similar to a relative strength or ratio chart.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;700&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -75,6 +75,16 @@ summary h3{font-size:19px}
 summary .meta{color:var(--muted);font-size:14px}
 summary .pill{font-size:13px;font-weight:600;padding:2px 9px;border-radius:20px}
 .dbody{padding:0 16px 16px}
+.hbtn{background:none;border:0;padding:6px 0;min-height:36px;font:inherit;font-weight:700;color:var(--accent);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.hbtn:focus-visible,.hpull:focus-visible,.hclose:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+tr.on td{box-shadow:inset 0 -2px 0 var(--accent)}
+.hold:not(:empty){margin-top:14px;border-top:2px solid var(--accent);padding-top:14px}
+.hhead{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+.hhead h3{font-size:19px;margin-right:auto}
+.hpull,.hclose{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:8px 14px;min-height:44px;font-weight:600}
+.hpull{background:var(--accent);color:#fff;border-color:var(--accent)}
+.hpull:disabled{opacity:.6}
+.herr{color:var(--accent)}
 .empty{padding:60px 20px;text-align:center;color:var(--muted)}
 .empty h2{color:var(--ink);margin-bottom:8px}
 .note{font-size:14px;color:var(--muted);max-width:90ch}
@@ -166,6 +176,71 @@ const PALETTE = ["#257de0","#f47230","#00b894","#f2a600","#ee7fac","#008a17","#6
 const QUADS = ["Leading","Weakening","Lagging","Improving"];
 const QVAR = {Leading:["--qL","--tL"],Weakening:["--qW","--tW"],Lagging:["--qG","--tG"],Improving:["--qI","--tI"]};
 const KEY = "rrg.robinhood.v1", PREF = "rrg.prefs.v1";
+const HOLDINGS = {
+  SMH:"NVDA TSM AVGO AMD ASML INTC QCOM TXN MU AMAT LRCX KLAC ADI MRVL NXPI CDNS SNPS MCHP ON STM",
+  SOXX:"AVGO NVDA AMD QCOM TXN MU INTC AMAT LRCX KLAC ADI MRVL NXPI MCHP MPWR ON TER ENTG SWKS QRVO",
+  IGV:"MSFT ORCL CRM ADBE PLTR NOW INTU PANW CRWD ADSK SNPS CDNS FTNT WDAY ROP APP DDOG TEAM HUBS ZS",
+  CIBR:"AVGO CSCO CRWD PANW INFY FTNT ZS OKTA CHKP NET LDOS CYBR AKAM GEN S QLYS TENB VRNS RPD",
+  SKYY:"ORCL ANET IBM MSFT AMZN GOOGL NTNX PSTG NET CSCO CRM NOW SHOP DDOG MDB SNOW TWLO WDAY HUBS",
+  XSW:"PLTR APP CRWD NOW ORCL CRM ADBE INTU MSFT PANW FTNT ZS DDOG SNOW MDB HUBS TEAM WDAY DOCU U",
+  IBB:"VRTX GILD AMGN REGN ALNY ARGX BIIB MRNA ILMN INSM NTRA BMRN IONS UTHR NBIX EXEL INCY SRPT",
+  XBI:"INSM ALNY EXEL UTHR NBIX SRPT IONS MDGL CYTK RVMD ROIV VKTX KRYS HALO ACAD ARWR BBIO",
+  XPH:"LLY JNJ MRK PFE ABBV BMY ZTS VTRS ELAN PRGO JAZZ CORT AXSM OGN",
+  IHI:"ABT ISRG SYK BSX MDT BDX EW GEHC IDXX DXCM RMD STE ZBH PODD HOLX ALGN BAX",
+  IHF:"UNH ELV CVS CI HCA CNC HUM LH DGX MOH UHS THC DVA EHC ACHC",
+  XHS:"UNH ELV CVS CI HCA CNC HUM MCK COR CAH LH DGX MOH UHS THC DVA EHC HIMS OSCR",
+  KBE:"JPM BAC WFC C USB PNC TFC MTB FITB HBAN RF KEY CFG ZION WAL EWBC SNV",
+  KRE:"MTB FITB HBAN RF KEY CFG ZION WAL EWBC SNV CFR WBS FHN PNFP SSB COLB VLY",
+  IAI:"GS MS SCHW SPGI CME ICE COIN HOOD MCO NDAQ MSCI CBOE RJF LPLA IBKR SF TW",
+  KIE:"PGR CB TRV ALL AIG MET PRU HIG AFL CINF WRB ERIE MKL L GL AIZ KNSL RLI",
+  KCE:"GS MS SCHW BLK KKR BX APO ARES SPGI CME ICE NDAQ MSCI CBOE RJF LPLA IBKR HOOD COIN TROW STT NTRS",
+  IPAY:"V MA PYPL AXP FI FIS GPN XYZ COIN TOST AFRM FOUR WEX",
+  XRT:"AMZN COST WMT HD LOW TJX ROST BBY DG DLTR KR TGT ULTA BURL DKS GAP ANF AEO CVNA KMX CHWY WSM",
+  ITB:"DHI LEN PHM NVR TOL HD LOW SHW BLDR MAS OC TMHC KBH MTH MHO",
+  XHB:"DHI LEN PHM NVR TOL HD LOW WSM BLDR MAS OC TT CARR JCI LII TMHC KBH ALLE",
+  CARZ:"TSLA TM GM F HMC STLA RIVN LCID NVDA",
+  PEJ:"BKNG DASH LVS RCL CCL MAR HLT LYV EXPE DKNG WBD SPOT CMG YUM MCD",
+  IBUY:"AMZN EBAY ETSY CHWY W CVNA EXPE BKNG ABNB DASH UBER CART PINS SHOP MELI",
+  FDN:"AMZN META GOOGL NFLX CSCO BKNG CRM ANET UBER ABNB DASH SHOP PYPL SNOW DDOG",
+  SOCL:"META PINS SNAP RDDT BIDU MTCH TME BILI NTES",
+  IYZ:"CSCO T VZ TMUS CMCSA CHTR ANET MSI UI LUMN CIEN LITE IRDM",
+  XTL:"CSCO T VZ TMUS ANET MSI UI LUMN CIEN LITE IRDM CALX VIAV EXTR",
+  ESPO:"NVDA AMD RBLX EA TTWO NTES APP U SE BILI",
+  ITA:"GE RTX BA HWM TDG LMT GD NOC LHX TXT AXON HEI CW BWXT",
+  XAR:"GE RTX BA HWM TDG LMT GD NOC LHX TXT AXON HEI CW BWXT RKLB KTOS AVAV",
+  IYT:"UBER UNP UPS FDX CSX NSC ODFL DAL UAL LUV JBHT CHRW EXPD XPO SAIA KNX",
+  JETS:"DAL UAL AAL LUV ALK JBLU SKYW ULCC BKNG EXPE",
+  PAVE:"PWR ETN TT VMC MLM NUE SRE URI FAST EME HWM PH CRH STLD DE",
+  PKB:"DHI LEN PHM NVR HD LOW VMC MLM EME CSL OC MAS BLDR STRL TOL",
+  PBJ:"KO PEP MDLZ KHC GIS HSY KDP MNST CTVA ADM SYY KR CAG HRL TSN CELH",
+  IYK:"PG KO PEP PM MO MDLZ CL KMB GIS KHC HSY KDP MNST STZ",
+  KXI:"PG KO PEP PM MO COST WMT UL DEO BUD BTI MDLZ CL",
+  MOO:"DE CTVA ZTS ADM NTR CF MOS TSN BG ELAN AGCO",
+  XOP:"XOM CVX COP EOG OXY DVN FANG CTRA EQT APA OVV AR RRC MTDR PR CHRD MUR CNX",
+  OIH:"SLB HAL BKR TS WFRD NOV FTI CHX HP PTEN RIG VAL NE",
+  XES:"SLB HAL BKR NOV FTI WFRD CHX HP PTEN RIG VAL NE TDW LBRT AROC",
+  AMLP:"ET EPD MPLX PAA WES SUN CQP HESM USAC",
+  CRAK:"MPC PSX VLO DINO PBF DK CVI PARR",
+  FCG:"EQT COP EOG OXY DVN CTRA AR RRC CNX APA OVV EXE SM",
+  XME:"FCX NUE STLD CLF AA RS CMC HL CDE MP NEM ATI",
+  GDX:"NEM AEM WPM B FNV KGC AU GFI RGLD AGI PAAS",
+  COPX:"FCX SCCO TECK HBM ERO BHP RIO",
+  SLX:"VALE RIO NUE STLD CLF MT PKX TX CMC RS",
+  LIT:"ALB SQM TSLA LAC SGML ENVX",
+  WOOD:"WY RYN PCH SW IP SLVM UFPI LPX",
+  ICLN:"FSLR ENPH NXT ORA SEDG BE PLUG RUN CWEN",
+  TAN:"FSLR NXT ENPH SEDG RUN ARRY SHLS CSIQ JKS",
+  PHO:"ROP WAT ECL XYL AWK FERG PNR WMS AOS CNM WTRG MWA",
+  NLR:"CEG VST OKLO SMR LEU CCJ BWXT D DUK PEG ETR",
+  URA:"CCJ NXE UEC LEU DNN UUUU OKLO SMR",
+  REZ:"WELL AVB EQR ESS MAA INVH AMH UDR CPT ELS SUI VTR",
+  INDS:"PLD REXR EGP FR STAG TRNO LXP COLD",
+  SRVR:"AMT CCI EQIX DLR SBAC IRM UNIT",
+  MORT:"AGNC NLY STWD BXMT ABR RITM TWO DX ARR LADR",
+  KBWY:"MPW GNL OHI SBRA EPR OUT BDN DEA SVC"
+};
+const MIN_DV = 100e6, HKEY = "rrg.holdings.v1";
+
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"})[c]);
@@ -214,8 +289,19 @@ function series(tf){
   }
   return cacheTF[tf] = out;
 }
-function rsLines(tf, tickers, benchTk, n){
-  const s = series(tf), bm = s.c[benchTk], out = {labels:[], full:[], lines:{}};
+function seriesFromDaily(dates, dc, tf){
+  const out = {labels:[], full:[], c:{}}, fc = {}; for (const tk in dc) fc[tk] = ffill(dc[tk]);
+  let idx;
+  if (tf === "Daily") idx = dates.map((_, i) => i);
+  else { idx = []; let key = null;
+    dates.forEach((d, i) => { const k = tf === "Weekly" ? fridayOf(d) : d.slice(0, 7); if (k !== key){ idx.push(i); key = k; } else idx[idx.length-1] = i; }); }
+  out.labels = idx.map(i => tf === "Monthly" ? fmtMonth(dates[i].slice(0, 7)) : fmtDate(dates[i], false));
+  out.full = idx.map(i => (tf === "Weekly" ? "week to " : "") + fmtDate(dates[i], true));
+  for (const tk in fc) out.c[tk] = idx.map(i => fc[tk][i]);
+  return out;
+}
+function rsLines(tf, tickers, benchTk, n, S){
+  const s = S || series(tf), bm = s.c[benchTk], out = {labels:[], full:[], lines:{}};
   if (!bm) return out;
   const i0 = Math.max(0, s.labels.length - 1 - n);
   out.labels = s.labels.slice(i0); out.full = s.full.slice(i0);
@@ -226,8 +312,8 @@ function rsLines(tf, tickers, benchTk, n){
   }
   return out;
 }
-function rsTable(tickers, benchTk){
-  const dc = data.daily.c, b = ffill(dc[benchTk] || []), n = b.length, rows = {};
+function rsTable(tickers, benchTk, dc = data.daily.c){
+  const b = ffill(dc[benchTk] || []), n = b.length, rows = {};
   for (const tk of tickers){
     if (!dc[tk]) continue;
     const s = ffill(dc[tk]), row = {};
@@ -359,7 +445,7 @@ function drawLines(el, rl, reference, benchTk){
     const ys = rl.lines[tk], ref = tk === reference;
     const st = ref ? {c:muted, dash:"dot"} : {c:PALETTE[i % 8], dash: i >= 8 ? "dash" : "solid"};
     if (!ref) i++;
-    traces.push({x:rl.labels, y:ys, type:"scatter", mode:"lines", name: tk + (ref ? " (sector)" : "") + (narrow ? "" : " · " + (NAMES[tk] || "")), legendgroup:tk,
+    traces.push({x:rl.labels, y:ys, type:"scatter", mode:"lines", name: tk + (ref ? " (sector)" : "") + (narrow || !NAMES[tk] ? "" : " · " + NAMES[tk]), legendgroup:tk,
       line:{color:st.c, width:1.6, dash:st.dash}, customdata:rl.full,
       hovertemplate:"<b>" + esc(tk) + "</b> %{y:+.2f}%<extra></extra>"});
     traces.push({x:[rl.labels[n-1]], y:[ys[n-1]], type:"scatter", mode:"markers", marker:{size:7, color:st.c, line:{color:panel, width:1.5}},
@@ -393,15 +479,18 @@ function cellBg(v){ if (!fin(v)) return ""; const dark = document.documentElemen
   const a = (Math.min(Math.abs(v)/10, 1)*0.55 + 0.05).toFixed(2);
   const rgb = v > 0 ? (dark ? "70,150,245" : "37,125,224") : (dark ? "250,95,95" : "236,70,71");
   return "background:rgba(" + rgb + "," + a + ")"; }
+const money = v => fin(v) ? "$" + (v >= 1e9 ? (v/1e9).toFixed(1) + "B" : Math.round(v/1e6) + "M") : "—";
 const pct = v => fin(v) ? (v > 0 ? "+" : "") + v.toFixed(2) + "%" : "—";
-function tableHTML(id, rows, wins, sortKey, dir){
-  const cols = [["tk","Ticker"],["name","Name"],...PERIODS.map(p => [p[0], p[0]]),["score","RS score"],["win","Chart " + tailFor(prefs.tf) + TF[prefs.tf].short]];
-  const list = Object.keys(rows).map(tk => ({tk, name:NAMES[tk] || "", ...rows[tk], win:wins[tk]}));
+function tableHTML(id, rows, wins, sortKey, dir, opt = {}){
+  const cols = [["tk","Ticker"],["name","Name"],...(opt.dv ? [["dv","Avg $ vol"]] : []),...PERIODS.map(p => [p[0], p[0]]),["score","RS score"],["win","Chart " + tailFor(prefs.tf) + TF[prefs.tf].short]];
+  const names = opt.names || NAMES;
+  const list = Object.keys(rows).map(tk => ({tk, name:names[tk] || "", dv:opt.dv ? opt.dv[tk] : NaN, ...rows[tk], win:wins[tk]}));
   list.sort((a, b) => { let x = a[sortKey], y = b[sortKey];
     if (typeof x === "string") return dir*x.localeCompare(y);
     if (!fin(x)) return 1; if (!fin(y)) return -1; return dir*(y - x); });
   const head = "<thead><tr>" + cols.map(([k, l]) => "<th><button type=\"button\" data-t=\"" + id + "\" data-k=\"" + k + "\"" + (k === sortKey ? " data-dir=\"" + (dir > 0 ? "▼" : "▲") + "\"" : "") + ">" + esc(l) + "</button></th>").join("") + "</tr></thead>";
-  const body = list.map(r => "<tr><td class=\"tk\">" + esc(r.tk) + "</td><td>" + esc(r.name) + "</td>" +
+  const tkCell = tk => opt.link && HOLDINGS[tk] ? "<button type=\"button\" class=\"hbtn\" data-etf=\"" + esc(tk) + "\" aria-label=\"Show " + esc(tk) + " holdings\">" + esc(tk) + " ▸</button>" : esc(tk);
+  const body = list.map(r => "<tr" + (opt.active === r.tk ? " class=\"on\"" : "") + "><td class=\"tk\">" + tkCell(r.tk) + "</td><td>" + esc(r.name) + "</td>" + (opt.dv ? "<td>" + money(r.dv) + "</td>" : "") +
     PERIODS.map(p => "<td style=\"" + cellBg(r[p[0]]) + "\">" + pct(r[p[0]]) + "</td>").join("") +
     "<td style=\"" + cellBg(r.score) + "\">" + (fin(r.score) ? (r.score > 0 ? "+" : "") + r.score.toFixed(2) : "—") + "</td>" +
     "<td style=\"" + cellBg(r.win) + "\">" + pct(r.win) + "</td></tr>").join("");
@@ -411,7 +500,7 @@ const sorts = {};
 document.addEventListener("click", e => { const b = e.target.closest("th button"); if (!b) return;
   const id = b.dataset.t, k = b.dataset.k, s = sorts[id] || {k:"score", dir:1};
   sorts[id] = s.k === k ? {k, dir:-s.dir} : {k, dir:(k === "tk" || k === "name") ? -1 : 1};
-  if (id === "sec") renderSectors(); else renderIndustry(id); });
+  if (id === "sec") renderSectors(); else if (id.startsWith("h-")) renderHold(id.slice(2)); else renderIndustry(id); });
 
 // ---------- render ----------
 let secRows = {}, secWin = {};
@@ -444,7 +533,8 @@ function renderIndustry(sec){
   const rl = rsLines(tf, bm === BENCH ? [...tickers, sec] : tickers, bm, n);
   drawLines(det.querySelector(".chart"), rl, bm === BENCH ? sec : null, bm);
   const s = sorts[sec] || {k:"score", dir:1};
-  det.querySelector(".tablewrap").innerHTML = tableHTML(sec, rsTable(tickers, bm), lastVals(rl), s.k, s.dir);
+  det.querySelector(".tablewrap").innerHTML = tableHTML(sec, rsTable(tickers, bm), lastVals(rl), s.k, s.dir, {link:true, active:openHold[sec]});
+  if (openHold[sec]) renderHold(openHold[sec]);
 }
 function renderIndustryList(){
   const order = Object.keys(SECTORS).sort((a, b) => (fin(secRows[b] && secRows[b].score) ? secRows[b].score : -1e9) - (fin(secRows[a] && secRows[a].score) ? secRows[a].score : -1e9));
@@ -453,7 +543,7 @@ function renderIndustryList(){
     const pill = fin(w) ? "<span class=\"pill\" style=\"" + cellBg(w) + "\">" + sgn(w) + " vs SPY, " + tailFor(prefs.tf) + TF[prefs.tf].short + "</span>" : "";
     return "<details data-sec=\"" + sec + "\"" + (open.has(sec) ? " open" : "") + "><summary><h3>" + sec + " · " + esc(SECTORS[sec]) + "</h3>" + pill +
       "<span class=\"meta\">RS score " + (fin(r.score) ? (r.score > 0 ? "+" : "") + r.score.toFixed(2) : "—") + " · " + Object.keys(INDUSTRIES[sec]).join(", ") + "</span></summary>" +
-      "<div class=\"dbody\"><div class=\"chart\"></div><div class=\"tablewrap scroll\"></div></div></details>"; }).join("");
+      "<div class=\"dbody\"><div class=\"chart\"></div><div class=\"tablewrap scroll\"></div><p class=\"sub\">Tap an industry ETF's ticker to see its biggest, most-traded holdings.</p><div class=\"hold\"></div></div></details>"; }).join("");
   $("indSub").textContent = "Ordered by sector RS score. " + (prefs.ibench === "parent" ? "Industries are measured against their parent sector ETF." : "Industries are measured against SPY; the parent sector is the gray dotted line.");
   for (const d of document.querySelectorAll("#industries details")){
     d.addEventListener("toggle", () => { if (d.open) renderIndustry(d.dataset.sec); });
@@ -473,6 +563,86 @@ function renderAll(){
   $("pull").textContent = "Pull fresh data from Robinhood";
   renderSectors(); renderIndustryList();
 }
+
+
+// ---------- holdings ----------
+const openHold = {}, holdBench = {};
+let hold = {};
+try { hold = JSON.parse(localStorage.getItem(HKEY) || "{}") || {}; } catch (e) { hold = {}; }
+const sectorOf = etf => Object.keys(INDUSTRIES).find(s => INDUSTRIES[s][etf]);
+const coName = d => { if (!d) return ""; const m = String(d).split(/,? (?:engages|is |operates|provides|designs|develops|manufactures|offers|focuses|operates|through|together|was |owns|acquires|explores|engaged)/)[0]; return m.length <= 48 ? m : m.slice(0, 46) + "…"; };
+async function pullHold(etf){
+  const box = document.querySelector("details[data-sec=\"" + sectorOf(etf) + "\"] .hold"), st = box && box.querySelector(".hstatus");
+  const say = (t, err) => { if (st){ st.textContent = t; st.className = "hstatus sub" + (err ? " herr" : ""); } };
+  try {
+    const mcp = await getMcp(); if (!mcp) throw {code:"not_granted"};
+    const syms = HOLDINGS[etf].split(" ");
+    say("Checking average volume for " + syms.length + " holdings…");
+    const fr = await mcp.callTool("Robinhood", "get_equity_fundamentals", {symbols:syms}, {cache:false});
+    let fp = fr && fr.payload; if (typeof fp === "string") { try { fp = JSON.parse(fp); } catch (e) { fp = null; } }
+    const fres = (fp && ((fp.data && fp.data.results) || fp.results)) || [];
+    const info = {};
+    for (const r of fres){ const av = parseFloat(r.average_volume_30_days || r.average_volume), px = parseFloat(r.open) || (parseFloat(r.high) + parseFloat(r.low))/2;
+      info[r.symbol] = {av, px, name:coName(r.description)}; }
+    const est = tk => info[tk] && fin(info[tk].av) && fin(info[tk].px) ? info[tk].av*info[tk].px : NaN;
+    const pass = syms.filter(tk => est(tk) >= MIN_DV*0.85);
+    const today = new Date(), tomorrow = new Date(today.getTime() + 864e5);
+    const input = {interval:"day", adjustment_type:"all", start_time:localISO(new Date(today.getTime() - 420*864e5)), end_time:localISO(tomorrow)};
+    let done = 0;
+    say("Fetching closes for " + pass.length + " stocks…");
+    const res = [];
+    for (const c of chunk(pass, 8)) res.push(...await callHist(mcp, c, input, n => { done += n; say("Fetching closes… " + done + " of " + pass.length); }));
+    const D = {};
+    for (const r of res){ const m = D[r.symbol] = {}; for (const b of (r.bars || [])) if (!b.interpolated){ const v = parseFloat(b.close_price); if (fin(v)) m[b.begins_at.slice(0, 10)] = v; } }
+    const start = input.start_time, dates = data.daily.dates.filter(d => d >= start);
+    const c = {}, dv = {}, names = {};
+    for (const tk of pass){ if (!D[tk]) continue;
+      c[tk] = dates.map(d => D[tk][d] != null ? +D[tk][d].toFixed(4) : null);
+      const last = ffill(c[tk]).pop(); dv[tk] = info[tk].av*(fin(last) ? last : info[tk].px); names[tk] = info[tk].name; }
+    const kept = Object.keys(dv).filter(tk => dv[tk] >= MIN_DV);
+    for (const tk of Object.keys(c)) if (!kept.includes(tk)) delete c[tk];
+    hold[etf] = {fetchedAt:Date.now(), dates, c, dv, names, kept,
+      below:syms.filter(tk => info[tk] && !kept.includes(tk)), missing:syms.filter(tk => !info[tk])};
+    try { localStorage.setItem(HKEY, JSON.stringify(hold)); } catch (e) { const keep = {[etf]:hold[etf]}; try { localStorage.setItem(HKEY, JSON.stringify(keep)); } catch (e2) {} }
+    renderHold(etf);
+  } catch (e) {
+    say((MSG[e && e.code] || ("Robinhood request failed" + (e && e.message ? ": " + e.message : "."))), true);
+    const pb = box && box.querySelector(".hpull"); if (pb) pb.disabled = false;
+  }
+}
+function renderHold(etf){
+  const sec = sectorOf(etf), det = document.querySelector("details[data-sec=\"" + sec + "\"]");
+  if (!det || !det.open || openHold[sec] !== etf) return;
+  const box = det.querySelector(".hold"), h = hold[etf], bm = holdBench[etf] || BENCH;
+  const head = "<div class=\"hhead\"><h3>" + esc(etf) + " holdings · " + esc(NAMES[etf] || "") + "</h3>" +
+    "<label>vs <select class=\"hbench\" data-etf=\"" + esc(etf) + "\"><option value=\"SPY\">SPY</option><option value=\"" + esc(etf) + "\"" + (bm === etf ? " selected" : "") + ">" + esc(etf) + "</option></select></label>" +
+    "<button type=\"button\" class=\"hpull\" data-etf=\"" + esc(etf) + "\">" + (h ? "Refresh from Robinhood" : "Load from Robinhood") + "</button>" +
+    "<button type=\"button\" class=\"hclose\" data-sec=\"" + esc(sec) + "\" aria-label=\"Close holdings\">Close</button></div>" +
+    "<p class=\"hstatus sub\"></p>";
+  if (!h){ box.innerHTML = head; box.querySelector(".hstatus").textContent = "Press Load to check which of " + esc(etf) + "'s major holdings average over $100M a day in dollar volume and chart their relative strength."; return; }
+  const dc = {...h.c, [BENCH]:pick(data.daily.c[BENCH], h.dates), [etf]:pick(data.daily.c[etf], h.dates)};
+  const tf = prefs.tf, n = Math.min(tailFor(tf), maxBack(tf)), S = seriesFromDaily(h.dates, dc, tf);
+  const rl = rsLines(tf, h.kept, bm, n, S);
+  const s = sorts["h-" + etf] || {k:"score", dir:1};
+  box.innerHTML = head + "<div class=\"chart\"></div><div class=\"tablewrap scroll\"></div><p class=\"sub hnote\"></p>";
+  box.querySelector(".hstatus").textContent = h.kept.length + " of " + HOLDINGS[etf].split(" ").length + " major holdings average over $100M a day · Robinhood data pulled " + new Date(h.fetchedAt).toLocaleString([], {month:"short", day:"numeric", hour:"numeric", minute:"2-digit"}) + (n < tailFor(tf) ? " · chart limited to " + n + " " + TF[tf].unit : "");
+  if (h.kept.length) drawLines(box.querySelector(".chart"), rl, null, bm); else box.querySelector(".chart").textContent = "None of the listed holdings average over $100M a day.";
+  box.querySelector(".tablewrap").innerHTML = tableHTML("h-" + etf, rsTable(h.kept, bm, dc), lastVals(rl), s.k, s.dir, {names:h.names, dv:h.dv});
+  box.querySelector(".hnote").textContent = (h.below.length ? "Under $100M a day: " + h.below.join(", ") + ". " : "") + (h.missing.length ? "No Robinhood data: " + h.missing.join(", ") + ". " : "") +
+    "Holdings are the ETF's major US-listed positions as of mid-2026, typed into this page, not a live list; check the issuer's site for current weights. Volume is Robinhood's 30-day average × latest close.";
+}
+const pick = (arr, dates) => { const ix = new Map(data.daily.dates.map((d, i) => [d, i])); return dates.map(d => arr && ix.has(d) ? arr[ix.get(d)] : null); };
+const maxBack = tf => tf === "Daily" ? 250 : tf === "Weekly" ? 55 : 13;
+document.addEventListener("click", e => {
+  const b = e.target.closest(".hbtn, .hpull, .hclose"); if (!b) return;
+  if (b.classList.contains("hclose")){ delete openHold[b.dataset.sec]; renderIndustry(b.dataset.sec); const x = document.querySelector("details[data-sec=\"" + b.dataset.sec + "\"] .hold"); if (x) x.innerHTML = ""; return; }
+  const etf = b.dataset.etf, sec = sectorOf(etf);
+  if (b.classList.contains("hpull")){ b.disabled = true; pullHold(etf); return; }
+  openHold[sec] = etf; renderIndustry(sec);
+  const box = document.querySelector("details[data-sec=\"" + sec + "\"] .hold"); if (box) box.scrollIntoView({behavior:"smooth", block:"start"});
+  if (!hold[etf]) pullHold(etf);
+});
+document.addEventListener("change", e => { const t = e.target.closest(".hbench"); if (!t) return; holdBench[t.dataset.etf] = t.value; renderHold(t.dataset.etf); });
 
 // ---------- events ----------
 $("pull").addEventListener("click", pull);

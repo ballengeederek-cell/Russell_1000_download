@@ -77,3 +77,10 @@ Instead of an RRG, the web app draws relative-strength line charts: each ETF's
 price divided by the benchmark's, rebased to 0% at the start of the chosen
 lookback (daily, weekly or monthly points), around a horizontal zero line. The
 1-12 month RS tables match the Python app.
+
+In each sector's industry table, tapping an industry ETF's ticker opens its
+major holdings. The page asks Robinhood (`get_equity_fundamentals`) for each
+stock's 30-day average volume, keeps those averaging over $100M a day in dollar
+volume, then charts and tables their relative strength vs SPY or the ETF. The
+holdings lists themselves (`HOLDINGS` in `web/index.html`) are typed in as of
+mid-2026, US-listed names only, and are not refreshed automatically.
