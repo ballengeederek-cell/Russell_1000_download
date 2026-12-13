@@ -87,4 +87,5 @@ mid-2026, US-listed names only, and are not refreshed automatically.
 
 Tapping a stock in a holdings table, or a sector ETF in the sector table, opens
 a year of daily candlesticks with volume, loaded from Robinhood
-(`get_equity_historicals`, split-adjusted).
+(`get_equity_historicals`, split-adjusted), with 10- and 21-day EMAs and 50- and
+200-day SMAs computed from about 21 months of history.

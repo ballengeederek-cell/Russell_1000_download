@@ -167,7 +167,7 @@ footer{padding:0 16px 40px}
     <div class="mhead"><h3 id="ctitle"></h3><button type="button" id="cclose" class="hpull mclose">Close</button></div>
     <p id="cstat" class="sub"></p>
     <div id="cchart"></div>
-    <p class="sub">Daily candles from Robinhood, split-adjusted, regular trading hours. Volume below. Drag across the chart to zoom; double-tap to reset.</p>
+    <p class="sub">Daily candles from Robinhood, split-adjusted, regular trading hours, with the 10- and 21-day EMAs and 50- and 200-day SMAs (tap a name above the chart to hide it). Volume below. Drag across the chart to zoom; double-tap to reset.</p>
   </div>
 </div>
 <footer><div class="wrap note">
@@ -692,7 +692,7 @@ async function openCandles(tk){
     if (!bars){
       const mcp = await getMcp(); if (!mcp) throw {code:"not_granted"};
       const today = new Date(), tomorrow = new Date(today.getTime() + 864e5);
-      const res = await mcp.callTool("Robinhood", "get_equity_historicals", {symbols:[tk], interval:"day", start_time:localISO(new Date(today.getTime() - 366*864e5)), end_time:localISO(tomorrow)}, {cache:false});
+      const res = await mcp.callTool("Robinhood", "get_equity_historicals", {symbols:[tk], interval:"day", start_time:localISO(new Date(today.getTime() - 660*864e5)), end_time:localISO(tomorrow)}, {cache:false});
       const r = parseResults(res).find(x => x.symbol === tk);
       bars = ((r && r.bars) || []).filter(b => !b.interpolated).map(b => ({d:b.begins_at.slice(0, 10), o:+b.open_price, h:+b.high_price, l:+b.low_price, c:+b.close_price, v:+b.volume}))
         .filter(b => fin(b.o) && fin(b.h) && fin(b.l) && fin(b.c));
@@ -706,24 +706,34 @@ async function openCandles(tk){
     $("cstat").textContent = MSG[e && e.code] || ("Robinhood request failed" + (e && e.message ? ": " + e.message : "."));
   }
 }
-function drawCandles(tk, bars){
+function emaLine(a, span){ const al = 2/(span+1); let p = NaN; return a.map((v, i) => (p = i === 0 ? v : al*v + (1-al)*p)); }
+function smaLine(a, n){ let sum = 0; return a.map((v, i) => { sum += v; if (i >= n) sum -= a[i-n]; return i >= n-1 ? sum/n : NaN; }); }
+const MAS = [["10 EMA", "#2f86f0", c => emaLine(c, 10)], ["21 EMA", "#f2a600", c => emaLine(c, 21)], ["50 SMA", "#9b6cff", c => smaLine(c, 50)], ["200 SMA", "#ee5fa0", c => smaLine(c, 200)]];
+function drawCandles(tk, all){
   const el = $("cchart"), ink = css("--ink"), muted = css("--muted"), panel = css("--panel"), grid = css("--grid"), axis = css("--axis");
+  const closes = all.map(b => b.c), ma = MAS.map(([name, color, f]) => ({name, color, v:f(closes)}));
+  const cut = Date.parse(all[all.length-1].d) - 365*864e5, i0 = Math.max(0, all.findIndex(b => Date.parse(b.d) >= cut));
+  const bars = all.slice(i0);
   const up = "#1f9d55", dn = "#e0453a", last = bars[bars.length-1], first = bars[0];
   const chg = (last.c/first.c - 1)*100;
   $("ctitle").textContent = tk + (NAMES[tk] ? " · " + NAMES[tk] : "");
   $("cstat").textContent = "$" + last.c.toFixed(2) + " close on " + fmtDate(last.d, true) + " · " + (chg > 0 ? "+" : "") + chg.toFixed(1) + "% since " + fmtDate(first.d, true) +
-    " · 12-month range $" + Math.min(...bars.map(b => b.l)).toFixed(2) + " to $" + Math.max(...bars.map(b => b.h)).toFixed(2);
+    " · 12-month range $" + Math.min(...bars.map(b => b.l)).toFixed(2) + " to $" + Math.max(...bars.map(b => b.h)).toFixed(2) +
+    " · " + ma.map(m => { const v = m.v[m.v.length-1]; return fin(v) ? m.name + " $" + v.toFixed(2) + " (" + (last.c >= v ? "above" : "below") + ")" : m.name + " n/a"; }).join(" · ");
   const x = bars.map(b => b.d), have = new Set(x), gaps = [];
   for (let t = Date.parse(first.d + "T00:00:00Z"); t <= Date.parse(last.d + "T00:00:00Z"); t += 864e5){
     const d = new Date(t), k = d.toISOString().slice(0, 10), w = d.getUTCDay(); if (w !== 0 && w !== 6 && !have.has(k)) gaps.push(k); }
   const narrow = el.clientWidth < 600, H = narrow ? Math.max(380, Math.min(560, innerHeight - 190)) : 540;
   Plotly.newPlot(el, [
-    {type:"candlestick", x, open:bars.map(b => b.o), high:bars.map(b => b.h), low:bars.map(b => b.l), close:bars.map(b => b.c), name:tk,
+    {type:"candlestick", showlegend:false, x, open:bars.map(b => b.o), high:bars.map(b => b.h), low:bars.map(b => b.l), close:bars.map(b => b.c), name:tk,
       increasing:{line:{color:up, width:1}, fillcolor:up}, decreasing:{line:{color:dn, width:1}, fillcolor:dn}, whiskerwidth:0, yaxis:"y"},
-    {type:"bar", x, y:bars.map(b => b.v), name:"Volume", yaxis:"y2", marker:{color:bars.map(b => b.c >= b.o ? up : dn), opacity:0.45},
+    ...ma.map(m => ({type:"scatter", mode:"lines", x, y:m.v.slice(i0), name:m.name, yaxis:"y", line:{color:m.color, width:m.name.startsWith("200") ? 2 : 1.4},
+      hovertemplate:m.name + " $%{y:.2f}<extra></extra>", connectgaps:false})),
+    {type:"bar", x, y:bars.map(b => b.v), name:"Volume", showlegend:false, yaxis:"y2", marker:{color:bars.map(b => b.c >= b.o ? up : dn), opacity:0.45},
       hovertemplate:"Volume %{y:,.0f}<extra></extra>"}
-  ], {height:H, paper_bgcolor:panel, plot_bgcolor:panel, font:{color:muted, family:"Red Hat Text, sans-serif"}, showlegend:false,
-    margin:{l:narrow ? 44 : 56, r:10, t:8, b:30}, dragmode:"zoom", hovermode:"x unified", hoverlabel:{bgcolor:panel, font:{color:ink}},
+  ], {height:H, paper_bgcolor:panel, plot_bgcolor:panel, font:{color:muted, family:"Red Hat Text, sans-serif"}, showlegend:true,
+    legend:{orientation:"h", x:0, y:1.01, yanchor:"bottom", font:{size:12, color:ink}, itemclick:"toggle", itemdoubleclick:"toggleothers"},
+    margin:{l:narrow ? 44 : 56, r:10, t:34, b:30}, dragmode:"zoom", hovermode:"x unified", hoverlabel:{bgcolor:panel, font:{color:ink}},
     xaxis:{type:"date", rangeslider:{visible:false}, gridcolor:grid, linecolor:axis, showline:true, nticks:narrow ? 5 : 12,
       rangebreaks:[{bounds:["sat", "mon"]}, {values:gaps}]},
     yaxis:{domain:[0.24, 1], gridcolor:grid, tickprefix:"$", side:"left", fixedrange:false},
