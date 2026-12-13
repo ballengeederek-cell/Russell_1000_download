@@ -70,6 +70,10 @@ cd rrg_platform && python -m pytest -q tests
 `web/index.html` is a standalone version of the platform that runs as a
 claude.ai artifact. Its **Pull fresh data from Robinhood** button fetches
 dividend-adjusted daily (about 2.5 years) and monthly (10 years) closes through
-the viewer's Robinhood connector (`get_equity_historicals` only), caches them in
-the browser, and computes the RRGs and RS tables in JavaScript with the same
-formulas and settings as `rrg.py`. It makes no TradingView calls.
+the viewer's Robinhood connector (`get_equity_historicals` only) and caches them
+in the browser. It makes no TradingView calls.
+
+Instead of an RRG, the web app draws relative-strength line charts: each ETF's
+price divided by the benchmark's, rebased to 0% at the start of the chosen
+lookback (daily, weekly or monthly points), around a horizontal zero line. The
+1-12 month RS tables match the Python app.

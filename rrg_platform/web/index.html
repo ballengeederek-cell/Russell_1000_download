@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sector rotation RRG</title>
-<meta name="claude:search" content="An interactive relative rotation graph (RRG) app for the 11 S&amp;P sector ETFs and their industry ETFs, measured against SPY. A button pulls fresh daily and monthly closes from the viewer's Robinhood connector; daily, weekly and monthly views show rotating tails through Leading, Weakening, Lagging and Improving quadrants, with 1 to 12 month relative-strength tables. Navy header band, white panels, magenta accent; similar to StockCharts RRG.">
+<title>Sector relative strength</title>
+<meta name="claude:search" content="An interactive relative-strength app for the 11 S&amp;P sector ETFs and their industry ETFs, measured against SPY. A button pulls fresh daily and monthly closes from the viewer's Robinhood connector; line charts show each ETF's performance relative to SPY over a chosen lookback, rebased to a horizontal zero line, with 1 to 12 month relative-strength tables. Navy header band, white panels, magenta accent; similar to a relative strength or ratio chart.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;700&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -46,7 +46,7 @@ main{padding:18px 16px 40px}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:18px}
 .panel h2{font-size:clamp(22px,2.6vw,30px);font-weight:700}
 .sub{color:var(--muted);font-size:14px;margin:6px 0 0}
-.quads{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0 6px}
+.quads{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 6px}
 .quad{border-radius:10px;padding:10px 12px}
 .quad b{display:block;font:600 14px "Red Hat Display",sans-serif}
 .quad span{font-size:15px;font-weight:600;color:var(--ink)}
@@ -54,7 +54,7 @@ main{padding:18px 16px 40px}
 .q-Weakening{background:var(--qW)}.q-Weakening b{color:var(--tW)}
 .q-Lagging{background:var(--qG)}.q-Lagging b{color:var(--tG)}
 .q-Improving{background:var(--qI)}.q-Improving b{color:var(--tI)}
-@media(max-width:700px){.quads{grid-template-columns:repeat(2,minmax(0,1fr))}.fetch{align-items:flex-start}#status{text-align:left}}
+@media(max-width:700px){.quads{grid-template-columns:minmax(0,1fr)}.fetch{align-items:flex-start}#status{text-align:left}}
 .chart{width:100%;min-height:460px}
 table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}
 th,td{padding:7px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
@@ -89,7 +89,7 @@ footer{padding:0 16px 40px}
 <header><div class="wrap">
   <div>
     <h1>Sector rotation</h1>
-    <p>Relative rotation graphs for the 11 sector ETFs and their industry ETFs against SPY, with 1 to 12 month relative strength. Prices come from your Robinhood account, not TradingView.</p>
+    <p>Relative-strength line charts for the 11 sector ETFs and their industry ETFs against SPY, with 1 to 12 month relative strength. Prices come from your Robinhood account, not TradingView.</p>
   </div>
   <div class="fetch">
     <button id="pull" type="button">Pull fresh data from Robinhood</button>
@@ -102,7 +102,7 @@ footer{padding:0 16px 40px}
   <div class="seg" role="group" aria-label="Timeframe" id="tf">
     <button type="button" data-tf="Daily">Daily</button><button type="button" data-tf="Weekly">Weekly</button><button type="button" data-tf="Monthly">Monthly</button>
   </div>
-  <label>Tail <input type="range" id="tail" min="3" max="52" value="12"> <output id="tailv">12 weeks</output></label>
+  <label>Lookback <input type="range" id="tail" min="3" max="52" value="12"> <output id="tailv">12 weeks</output></label>
   <label>Industries vs
     <select id="ibench"><option value="SPY">SPY</option><option value="parent">Parent sector</option></select>
   </label>
@@ -120,7 +120,7 @@ footer{padding:0 16px 40px}
       <div class="quads" id="secQuads"></div>
       <div class="chart" id="secChart"></div>
       <div class="tablewrap scroll" id="secTable"></div>
-      <p class="sub">RS = (1 + ETF return) / (1 + SPY return) − 1 over 21, 63, 126, 189 and 252 trading days. RS score = average of the five. Click a column to sort.</p>
+      <p class="sub">Table: RS = (1 + ETF return) / (1 + SPY return) − 1 over 21, 63, 126, 189 and 252 trading days. RS score = average of the five. Click a column to sort.</p>
     </section>
     <h2 style="font-size:24px;margin:26px 0 6px">Industries by sector</h2>
     <p class="sub" id="indSub" style="margin-bottom:12px"></p>
@@ -129,8 +129,8 @@ footer{padding:0 16px 40px}
 </div></main>
 
 <footer><div class="wrap note">
-  <p><b>How the graph is computed.</b> RS = 100 × ETF ÷ benchmark, smoothed with an EMA. RS-Ratio = 100 + rolling z-score of smoothed RS. RS-Momentum = 100 + rolling z-score of RS-Ratio's percent rate of change. This is the common open replication of the proprietary JdK indicators, so positions will be close to but not identical with StockCharts.</p>
-  <p>Settings in bars (EMA / z-score window / rate-of-change lag): daily 14 / 50 / 5, weekly 14 / 26 / 2, monthly 10 / 24 / 2. Weekly bars are built from daily closes ending Friday; the current week and month are shown up to the latest close. Closes are split- and dividend-adjusted.</p>
+  <p><b>How the chart is computed.</b> Each line is the ETF's price divided by SPY's, rebased to 0% at the start of the lookback: (ETF ÷ SPY now) ÷ (ETF ÷ SPY at the start) − 1. Above the zero line means the ETF has beaten SPY since then; a rising line means it is gaining on SPY. In the industry charts the benchmark is SPY or the parent sector ETF, as chosen above.</p>
+  <p>Daily points are trading days, weekly points are Friday closes built from daily data, and monthly points are month-end closes; the current week and month run to the latest close. Closes are split- and dividend-adjusted.</p>
 </div></footer>
 
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
@@ -157,9 +157,9 @@ for (const g of Object.values(INDUSTRIES)) Object.assign(NAMES, g);
 const ALL = [BENCH, ...Object.keys(SECTORS), ...Object.values(INDUSTRIES).flatMap(g => Object.keys(g))];
 
 const TF = {
-  Daily:  {tail:20, smooth:14, window:50, lag:5, unit:"days", max:60},
-  Weekly: {tail:12, smooth:14, window:26, lag:2, unit:"weeks", max:52},
-  Monthly:{tail:12, smooth:10, window:24, lag:2, unit:"months", max:36}
+  Daily:  {tail:20, unit:"days", short:"D", max:250},
+  Weekly: {tail:12, unit:"weeks", short:"W", max:104},
+  Monthly:{tail:12, unit:"months", short:"M", max:120}
 };
 const PERIODS = [["1M",21],["3M",63],["6M",126],["9M",189],["12M",252]];
 const PALETTE = ["#257de0","#f47230","#00b894","#f2a600","#ee7fac","#008a17","#6a4ce2","#ec4647"];
@@ -185,21 +185,6 @@ const fin = Number.isFinite;
 function ffill(a){ let p = NaN; return a.map(v => (v != null && fin(v)) ? (p = v) : p); }
 function ema(a, span){ if (span <= 1) return a.slice(); const al = 2/(span+1); let p = NaN;
   return a.map(v => { if (!fin(v)) return p; p = fin(p) ? al*v + (1-al)*p : v; return p; }); }
-function rollMean(a, w){ return a.map((_, i) => { if (i < w-1) return NaN; let s = 0;
-  for (let j = i-w+1; j <= i; j++){ if (!fin(a[j])) return NaN; s += a[j]; } return s/w; }); }
-function rollStd(a, n, minp){ return a.map((_, i) => { let s = 0, s2 = 0, k = 0;
-  for (let j = Math.max(0, i-n+1); j <= i; j++) if (fin(a[j])) { s += a[j]; s2 += a[j]*a[j]; k++; }
-  if (k < Math.max(minp, 2)) return NaN; const v = (s2 - s*s/k)/(k-1); return v > 0 ? Math.sqrt(v) : NaN; }); }
-function zscore(a, n){ const mu = rollMean(a, n), sd = rollStd(a, n, n); return a.map((v, i) => (v - mu[i])/sd[i]); }
-function components(px, bm, cfg){
-  const rs = ema(px.map((v, i) => 100*v/bm[i]), cfg.smooth);
-  const ratio = zscore(rs, cfg.window).map(v => 100 + v);
-  const roc = ratio.map((v, i) => i >= cfg.lag ? (v/ratio[i-cfg.lag] - 1)*100 : NaN);
-  const mom = zscore(roc, cfg.window).map(v => 100 + v);
-  return [ratio, mom];
-}
-function quadrant(r, m){ if (!fin(r) || !fin(m)) return "n/a";
-  return r >= 100 ? (m >= 100 ? "Leading" : "Weakening") : (m >= 100 ? "Improving" : "Lagging"); }
 
 // series for a timeframe: {labels:[], full:[], c:{tk:[...]}} (ffilled closes)
 const cacheTF = {};
@@ -229,17 +214,17 @@ function series(tf){
   }
   return cacheTF[tf] = out;
 }
-function tails(tf, tickers, benchTk, tail){
-  const s = series(tf), bm = s.c[benchTk], res = {};
-  if (!bm) return res;
+function rsLines(tf, tickers, benchTk, n){
+  const s = series(tf), bm = s.c[benchTk], out = {labels:[], full:[], lines:{}};
+  if (!bm) return out;
+  const i0 = Math.max(0, s.labels.length - 1 - n);
+  out.labels = s.labels.slice(i0); out.full = s.full.slice(i0);
   for (const tk of tickers){
-    const px = s.c[tk]; if (!px) continue;
-    const [r, m] = components(px, bm, TF[tf]);
-    const pts = [];
-    r.forEach((v, i) => { if (fin(v) && fin(m[i])) pts.push({x:v, y:m[i], d:s.full[i]}); });
-    if (pts.length) res[tk] = pts.slice(-tail);
+    const px = s.c[tk]; if (!px || !fin(px[i0]) || !fin(bm[i0])) continue;
+    const base = px[i0]/bm[i0];
+    out.lines[tk] = px.slice(i0).map((v, k) => ((v/bm[i0+k])/base - 1)*100);
   }
-  return res;
+  return out;
 }
 function rsTable(tickers, benchTk){
   const dc = data.daily.c, b = ffill(dc[benchTk] || []), n = b.length, rows = {};
@@ -363,85 +348,43 @@ function statusLine(){
 }
 
 // ---------- charts ----------
-function axisRange(vals){ let dev = 1.5; for (const v of vals) dev = Math.max(dev, Math.abs(v - 100)); dev *= 1.15; return [100 - dev, 100 + dev]; }
-function placeLabels(heads, xr, yr, W, H){
-  const sx = W/(xr[1]-xr[0]), sy = H/(yr[1]-yr[0]);
-  const px = (x, y) => [(x - xr[0])*sx, (yr[1] - y)*sy];
-  const hp = heads.map(h => px(h.pts[h.pts.length-1].x, h.pts[h.pts.length-1].y));
-  const tp = heads.flatMap(h => h.pts.map(p => px(p.x, p.y)));
-  const ov = (a, b) => { const w = Math.min(a[2], b[2]) - Math.max(a[0], b[0]), h = Math.min(a[3], b[3]) - Math.max(a[1], b[1]); return w > 0 && h > 0 ? w*h : 0; };
-  const crowd = i => -hp.filter((p, j) => j !== i && Math.abs(p[0]-hp[i][0]) < 70 && Math.abs(p[1]-hp[i][1]) < 30).length;
-  const order = heads.map((_, i) => i).sort((a, b) => crowd(a) - crowd(b));
-  const placed = [], res = [];
-  for (const i of order){
-    const w = 7.6*heads[i].text.length + 6, lh = 16, [hx, hy] = hp[i];
-    const base = [[w/2+9,-12],[-(w/2+9),-12],[w/2+9,12],[-(w/2+9),12],[w/2+11,0],[-(w/2+11),0],[0,-19],[0,19]];
-    let best = null;
-    for (const sc of [1, 1.7, 2.4, 3.2]){
-      for (const [dx, dy] of base){
-        const cx = hx + dx*sc, cy = hy + dy*sc, box = [cx - w/2, cy - lh/2, cx + w/2, cy + lh/2];
-        let cost = 0;
-        for (const p of placed) cost += ov(box, p)*20;
-        for (const [x, y] of hp) cost += ov(box, [x-9, y-9, x+9, y+9])*20;
-        for (const [x, y] of tp) if (x >= box[0] && x <= box[2] && y >= box[1] && y <= box[3]) cost += 15;
-        if (box[0] < 0 || box[2] > W || box[1] < 0 || box[3] > H) cost += 5000;
-        cost += (sc - 1)*40;
-        if (!best || cost < best[0]) best = [cost, cx, cy, box, sc > 1];
-      }
-      if (best[0] < 1) break;
-    }
-    placed.push(best[3]);
-    res[i] = {x: xr[0] + best[1]/sx, y: yr[1] - best[2]/sy, leader: best[4]};
-  }
-  return res;
-}
-
-function drawRRG(el, tl, title, reference){
-  const keys = Object.keys(tl);
+function drawLines(el, rl, reference, benchTk){
+  const keys = Object.keys(rl.lines);
   Plotly.purge(el); el.textContent = "";
   if (!keys.length){ el.textContent = "Not enough history for this view yet."; return; }
   const ink = css("--ink"), muted = css("--muted"), panel = css("--panel"), grid = css("--grid"), axis = css("--axis");
-  const all = keys.flatMap(k => tl[k]);
-  const xr = axisRange(all.map(p => p.x)), yr = axisRange(all.map(p => p.y));
-  const W = el.clientWidth, narrow = W < 760;
-  const quad = {Improving:[xr[0],100,100,yr[1],"left","top"],Leading:[100,xr[1],100,yr[1],"right","top"],Lagging:[xr[0],100,yr[0],100,"left","bottom"],Weakening:[100,xr[1],yr[0],100,"right","bottom"]};
-  const shapes = [], ann = [];
-  for (const q in quad){ const [x0, x1, y0, y1, xa, ya] = quad[q];
-    shapes.push({type:"rect", x0, x1, y0, y1, layer:"below", line:{width:0}, fillcolor:css(QVAR[q][0])});
-    ann.push({x: xa === "left" ? x0 : x1, y: ya === "top" ? y1 : y0, text:"<b>" + q.toUpperCase() + "</b>", showarrow:false, xanchor:xa, yanchor:ya,
-      xshift: xa === "left" ? 8 : -8, yshift: ya === "top" ? -6 : 6, font:{size:12, color:css(QVAR[q][1])}}); }
-  shapes.push({type:"line", x0:xr[0], x1:xr[1], y0:100, y1:100, line:{color:axis, width:1}}, {type:"line", x0:100, x1:100, y0:yr[0], y1:yr[1], line:{color:axis, width:1}});
-  const traces = [], heads = []; let i = 0;
+  const W = el.clientWidth, narrow = W < 760, n = rl.labels.length;
+  const traces = [], ends = []; let i = 0;
   for (const tk of keys){
-    const pts = tl[tk], n = pts.length, ref = tk === reference;
-    const st = ref ? {c:muted, dash:"dot", sym:"square"} : {c:PALETTE[i % 8], dash: i >= 8 ? "dash" : "solid", sym: i >= 8 ? "diamond" : "circle"};
+    const ys = rl.lines[tk], ref = tk === reference;
+    const st = ref ? {c:muted, dash:"dot"} : {c:PALETTE[i % 8], dash: i >= 8 ? "dash" : "solid"};
     if (!ref) i++;
-    traces.push({x:pts.map(p => p.x), y:pts.map(p => p.y), mode:"lines+markers", type:"scatter",
-      name: tk + (ref ? " (sector)" : "") + (narrow ? "" : " · " + (NAMES[tk] || "")), legendgroup:tk,
-      line:{color:st.c, width:1.3, dash:st.dash, shape:"spline", smoothing:0.6},
-      marker:{size:pts.map((_, j) => j === n-1 ? 11 : 4), opacity:pts.map((_, j) => j === n-1 ? 1 : 0.25 + 0.5*j/Math.max(n-2, 1)), color:st.c, symbol:st.sym,
-        line:{color:panel, width:pts.map((_, j) => j === n-1 ? 2 : 0)}},
-      customdata:pts.map(p => [p.d, quadrant(p.x, p.y)]),
-      hovertemplate:"<b>" + esc(tk) + "</b> " + esc(NAMES[tk] || "") + "<br>%{customdata[0]}<br>RS-Ratio %{x:.2f}<br>RS-Momentum %{y:.2f}<br>%{customdata[1]}<extra></extra>"});
-    heads.push({tk, text:tk, pts, c:st.c});
+    traces.push({x:rl.labels, y:ys, type:"scatter", mode:"lines", name: tk + (ref ? " (sector)" : "") + (narrow ? "" : " · " + (NAMES[tk] || "")), legendgroup:tk,
+      line:{color:st.c, width:1.6, dash:st.dash}, customdata:rl.full,
+      hovertemplate:"<b>" + esc(tk) + "</b> %{y:+.2f}%<extra></extra>"});
+    traces.push({x:[rl.labels[n-1]], y:[ys[n-1]], type:"scatter", mode:"markers", marker:{size:7, color:st.c, line:{color:panel, width:1.5}},
+      legendgroup:tk, showlegend:false, hoverinfo:"skip"});
+    ends.push({tk, v:ys[n-1], c:st.c});
   }
-  const H = narrow ? Math.max(420, Math.min(620, W*1.2)) : Math.max(640, Math.min(820, W*0.68));
-  const legRows = narrow ? Math.ceil(keys.length/Math.max(2, Math.floor((W - 20)/105))) : 0, legH = narrow ? legRows*26 + 12 : 0;
-  const mb = narrow ? 58 + legH : 50, mt = 46, plotH = H - mt - (narrow ? 58 : 50);
-  const layout = {title:{text:title, font:{size:15, color:ink, family:"Red Hat Display, sans-serif"}, x:0, xanchor:"left"},
-    height: H + legH,
-    paper_bgcolor:panel, plot_bgcolor:panel, font:{color:muted, family:"Red Hat Text, sans-serif"},
-    margin:{l:56, r:12, t:mt, b:mb}, shapes, annotations:ann, hovermode:"closest",
-    xaxis:{title:{text:"RS-Ratio"}, range:xr, gridcolor:grid, zeroline:false, showline:true, linecolor:axis, fixedrange:true},
-    yaxis:{title:{text:"RS-Momentum"}, range:yr, gridcolor:grid, zeroline:false, showline:true, linecolor:axis, fixedrange:true},
-    legend: narrow ? {orientation:"h", x:0, xanchor:"left", y:-58/plotH, yanchor:"top", font:{size:11, color:ink}} : {x:1.01, y:1, font:{size:11, color:ink}, title:{text:"Click to hide · double-click to isolate", font:{size:10}}},
+  const H = narrow ? Math.max(360, Math.min(520, W*1.0)) : Math.max(480, Math.min(640, W*0.5));
+  const perRow = narrow ? Math.max(3, Math.floor((W - 20)/80)) : Math.max(2, Math.floor((W - 40)/230));
+  const legH = narrow ? 0 : Math.ceil(keys.length/perRow)*24 + 10, mt = 16, axisB = 40, plotH = H - mt - axisB;
+  const layout = {height: H + legH, paper_bgcolor:panel, plot_bgcolor:panel, font:{color:muted, family:"Red Hat Text, sans-serif"},
+    margin:{l:52, r:narrow ? 92 : 110, t:mt, b:axisB + legH}, hovermode:"x unified", showlegend:!narrow,
+    xaxis:{type:"category", gridcolor:grid, showline:true, linecolor:axis, fixedrange:true, nticks:narrow ? 5 : 10, tickangle:0, automargin:false},
+    yaxis:{ticksuffix:"%", gridcolor:grid, zeroline:false, showline:false, fixedrange:true, title:{text:"vs " + benchTk, standoff:6}},
+    shapes:[{type:"line", xref:"paper", x0:0, x1:1, y0:0, y1:0, line:{color:ink, width:1.2}}],
+    legend:{orientation:"h", x:0, xanchor:"left", y:-axisB/plotH, yanchor:"top", font:{size:11, color:ink}},
     hoverlabel:{bgcolor:panel, font:{color:ink}}};
   Plotly.newPlot(el, traces, layout, {displayModeBar:false, responsive:false}).then(gd => {
-    const sz = gd._fullLayout._size, pos = placeLabels(heads, xr, yr, sz.w, sz.h), extra = [];
-    heads.forEach((h, k) => { const p = pos[k], last = h.pts[h.pts.length-1];
-      if (p.leader) extra.push({x:[last.x, p.x], y:[last.y, p.y], mode:"lines", line:{color:h.c, width:1}, legendgroup:h.tk, showlegend:false, hoverinfo:"skip"});
-      extra.push({x:[p.x], y:[p.y], mode:"text", text:["<b>" + esc(h.text) + "</b>"], textposition:"middle center", textfont:{size:12, color:ink}, legendgroup:h.tk, showlegend:false, hoverinfo:"skip"}); });
-    Plotly.addTraces(gd, extra);
+    const sz = gd._fullLayout._size, yr = gd._fullLayout.yaxis.range, py = v => (yr[1] - v)/(yr[1] - yr[0])*sz.h;
+    const gap = 15, list = [...ends, {tk:benchTk, v:0, c:ink}].map(e => ({...e, p:py(e.v)})).sort((a, b) => a.p - b.p);
+    for (let k = 1; k < list.length; k++) list[k].p = Math.max(list[k].p, list[k-1].p + gap);
+    const over = list.length ? list[list.length-1].p - (sz.h - 6) : 0;
+    if (over > 0){ list[list.length-1].p -= over; for (let k = list.length - 2; k >= 0; k--) list[k].p = Math.min(list[k].p, list[k+1].p - gap); }
+    const ann = list.map(e => ({xref:"paper", x:1, xanchor:"left", xshift:8, yref:"y", y:yr[1] - e.p/sz.h*(yr[1] - yr[0]), yanchor:"middle", showarrow:false,
+      text:"<span style=\"color:" + e.c + "\">━</span> <b>" + esc(e.tk) + "</b> " + (e.v > 0 ? "+" : "") + e.v.toFixed(1) + "%", font:{size:11, color:ink}, align:"left"}));
+    Plotly.relayout(gd, {annotations:ann});
   });
 }
 
@@ -451,71 +394,67 @@ function cellBg(v){ if (!fin(v)) return ""; const dark = document.documentElemen
   const rgb = v > 0 ? (dark ? "70,150,245" : "37,125,224") : (dark ? "250,95,95" : "236,70,71");
   return "background:rgba(" + rgb + "," + a + ")"; }
 const pct = v => fin(v) ? (v > 0 ? "+" : "") + v.toFixed(2) + "%" : "—";
-function tableHTML(id, rows, quads, sortKey, dir){
-  const cols = [["tk","Ticker"],["name","Name"],...PERIODS.map(p => [p[0], p[0]]),["score","RS score"],["quad","RRG " + prefs.tf.toLowerCase()]];
-  const list = Object.keys(rows).map(tk => ({tk, name:NAMES[tk] || "", ...rows[tk], quad:quads[tk] || "n/a"}));
-  const qo = {Leading:0, Weakening:1, Improving:2, Lagging:3, "n/a":4};
+function tableHTML(id, rows, wins, sortKey, dir){
+  const cols = [["tk","Ticker"],["name","Name"],...PERIODS.map(p => [p[0], p[0]]),["score","RS score"],["win","Chart " + tailFor(prefs.tf) + TF[prefs.tf].short]];
+  const list = Object.keys(rows).map(tk => ({tk, name:NAMES[tk] || "", ...rows[tk], win:wins[tk]}));
   list.sort((a, b) => { let x = a[sortKey], y = b[sortKey];
-    if (sortKey === "quad") { x = qo[x]; y = qo[y]; }
     if (typeof x === "string") return dir*x.localeCompare(y);
     if (!fin(x)) return 1; if (!fin(y)) return -1; return dir*(y - x); });
   const head = "<thead><tr>" + cols.map(([k, l]) => "<th><button type=\"button\" data-t=\"" + id + "\" data-k=\"" + k + "\"" + (k === sortKey ? " data-dir=\"" + (dir > 0 ? "▼" : "▲") + "\"" : "") + ">" + esc(l) + "</button></th>").join("") + "</tr></thead>";
   const body = list.map(r => "<tr><td class=\"tk\">" + esc(r.tk) + "</td><td>" + esc(r.name) + "</td>" +
     PERIODS.map(p => "<td style=\"" + cellBg(r[p[0]]) + "\">" + pct(r[p[0]]) + "</td>").join("") +
     "<td style=\"" + cellBg(r.score) + "\">" + (fin(r.score) ? (r.score > 0 ? "+" : "") + r.score.toFixed(2) : "—") + "</td>" +
-    "<td class=\"qc\" style=\"" + (QVAR[r.quad] ? "background:" + css(QVAR[r.quad][0]) + ";color:" + css(QVAR[r.quad][1]) : "") + "\">" + esc(r.quad) + "</td></tr>").join("");
+    "<td style=\"" + cellBg(r.win) + "\">" + pct(r.win) + "</td></tr>").join("");
   return "<table class=\"stack\">" + head + "<tbody>" + body + "</tbody></table>";
 }
 const sorts = {};
 document.addEventListener("click", e => { const b = e.target.closest("th button"); if (!b) return;
   const id = b.dataset.t, k = b.dataset.k, s = sorts[id] || {k:"score", dir:1};
-  sorts[id] = s.k === k ? {k, dir:-s.dir} : {k, dir:(k === "tk" || k === "name" || k === "quad") ? -1 : 1};
+  sorts[id] = s.k === k ? {k, dir:-s.dir} : {k, dir:(k === "tk" || k === "name") ? -1 : 1};
   if (id === "sec") renderSectors(); else renderIndustry(id); });
 
 // ---------- render ----------
-let secRows = {}, secQuads = {};
-function headline(byQ, tf){
-  const L = byQ.Leading, G = byQ.Lagging;
-  const list = a => a.length <= 3 ? a.join(", ").replace(/, ([^,]*)$/, " and $1") : a.slice(0, 3).join(", ") + " and " + (a.length - 3) + " more";
-  let s = tf + ": ";
-  if (L.length) s += list(L) + (L.length === 1 ? " leads" : " lead"); else s += "no sector is leading";
-  if (G.length) s += "; " + list(G) + " " + (G.length === 1 ? "lags" : "lag");
-  return s;
-}
+let secRows = {}, secWin = {};
+const lastVals = rl => Object.fromEntries(Object.entries(rl.lines).map(([tk, ys]) => [tk, ys[ys.length-1]]));
+const sgn = v => (v > 0 ? "+" : "") + v.toFixed(1) + "%";
 function renderSectors(){
-  const tf = prefs.tf, tail = tailFor(tf);
-  const tl = tails(tf, Object.keys(SECTORS), BENCH, tail);
-  secQuads = {}; const byQ = {Leading:[], Weakening:[], Lagging:[], Improving:[]};
-  for (const tk in tl){ const p = tl[tk][tl[tk].length-1], q = quadrant(p.x, p.y); secQuads[tk] = q; if (byQ[q]) byQ[q].push(tk); }
+  const tf = prefs.tf, n = tailFor(tf);
+  const rl = rsLines(tf, Object.keys(SECTORS), BENCH, n);
+  secWin = lastVals(rl);
+  const ranked = Object.keys(secWin).sort((a, b) => secWin[b] - secWin[a]);
+  const span = n + " " + TF[tf].unit;
   secRows = rsTable(Object.keys(SECTORS), BENCH);
-  $("secTitle").textContent = headline(byQ, tf);
-  const last = Object.values(tl)[0];
-  $("secSub").textContent = "Sector ETFs vs SPY · " + tf.toLowerCase() + " · " + tail + " " + TF[tf].unit + " of tail" + (last ? ", latest point " + last[last.length-1].d : "");
-  $("secQuads").innerHTML = QUADS.map(q => "<div class=\"quad q-" + q + "\"><b>" + q + "</b><span>" + (byQ[q].length ? byQ[q].map(esc).join(" ") : "—") + "</span></div>").join("");
-  drawRRG($("secChart"), tl, "Sector ETFs vs SPY", null);
+  if (ranked.length){
+    const top = ranked[0], bot = ranked[ranked.length-1];
+    $("secTitle").textContent = tf + ": " + top + " leads SPY by " + sgn(secWin[top]) + " over " + span + "; " + bot + " trails by " + sgn(secWin[bot]);
+  } else $("secTitle").textContent = "Not enough history for this view yet.";
+  $("secSub").textContent = "Sector ETFs relative to SPY, rebased to 0% " + span + " ago" + (rl.full.length ? " (" + rl.full[0] + " to " + rl.full[rl.full.length-1] + ")" : "");
+  const beat = ranked.filter(t => secWin[t] >= 0), trail = ranked.filter(t => secWin[t] < 0);
+  const box = (cls, title, list) => "<div class=\"quad " + cls + "\"><b>" + title + "</b><span>" + (list.length ? list.map(t => esc(t) + " " + sgn(secWin[t])).join(" · ") : "—") + "</span></div>";
+  $("secQuads").innerHTML = box("q-Improving", "Beating SPY over " + span, beat) + box("q-Lagging", "Trailing SPY over " + span, trail.reverse());
+  drawLines($("secChart"), rl, null, BENCH);
   const s = sorts.sec || {k:"score", dir:1};
-  $("secTable").innerHTML = tableHTML("sec", secRows, secQuads, s.k, s.dir);
+  $("secTable").innerHTML = tableHTML("sec", secRows, secWin, s.k, s.dir);
 }
 function industryBench(sec){ return prefs.ibench === "parent" ? sec : BENCH; }
 function renderIndustry(sec){
   const det = document.querySelector("details[data-sec=\"" + sec + "\"]"); if (!det || !det.open) return;
-  const tf = prefs.tf, tail = tailFor(tf), bm = industryBench(sec);
+  const tf = prefs.tf, n = tailFor(tf), bm = industryBench(sec);
   const tickers = Object.keys(INDUSTRIES[sec]);
-  const tl = tails(tf, bm === BENCH ? [...tickers, sec] : tickers, bm, tail);
-  const quads = {}; for (const tk in tl){ const p = tl[tk][tl[tk].length-1]; quads[tk] = quadrant(p.x, p.y); }
-  drawRRG(det.querySelector(".chart"), tl, sec + " industries vs " + bm, bm === BENCH ? sec : null);
+  const rl = rsLines(tf, bm === BENCH ? [...tickers, sec] : tickers, bm, n);
+  drawLines(det.querySelector(".chart"), rl, bm === BENCH ? sec : null, bm);
   const s = sorts[sec] || {k:"score", dir:1};
-  det.querySelector(".tablewrap").innerHTML = tableHTML(sec, rsTable(tickers, bm), quads, s.k, s.dir);
+  det.querySelector(".tablewrap").innerHTML = tableHTML(sec, rsTable(tickers, bm), lastVals(rl), s.k, s.dir);
 }
 function renderIndustryList(){
   const order = Object.keys(SECTORS).sort((a, b) => (fin(secRows[b] && secRows[b].score) ? secRows[b].score : -1e9) - (fin(secRows[a] && secRows[a].score) ? secRows[a].score : -1e9));
   const open = new Set([...document.querySelectorAll("#industries details[open]")].map(d => d.dataset.sec));
-  $("industries").innerHTML = order.map(sec => { const q = secQuads[sec] || "n/a", r = secRows[sec] || {};
-    const pill = QVAR[q] ? "<span class=\"pill\" style=\"background:" + css(QVAR[q][0]) + ";color:" + css(QVAR[q][1]) + "\">" + q + "</span>" : "";
+  $("industries").innerHTML = order.map(sec => { const w = secWin[sec], r = secRows[sec] || {};
+    const pill = fin(w) ? "<span class=\"pill\" style=\"" + cellBg(w) + "\">" + sgn(w) + " vs SPY, " + tailFor(prefs.tf) + TF[prefs.tf].short + "</span>" : "";
     return "<details data-sec=\"" + sec + "\"" + (open.has(sec) ? " open" : "") + "><summary><h3>" + sec + " · " + esc(SECTORS[sec]) + "</h3>" + pill +
       "<span class=\"meta\">RS score " + (fin(r.score) ? (r.score > 0 ? "+" : "") + r.score.toFixed(2) : "—") + " · " + Object.keys(INDUSTRIES[sec]).join(", ") + "</span></summary>" +
       "<div class=\"dbody\"><div class=\"chart\"></div><div class=\"tablewrap scroll\"></div></div></details>"; }).join("");
-  $("indSub").textContent = "Ordered by sector RS score. " + (prefs.ibench === "parent" ? "Industries are measured against their parent sector ETF." : "Industries are measured against SPY; the parent sector is the gray dotted tail.");
+  $("indSub").textContent = "Ordered by sector RS score. " + (prefs.ibench === "parent" ? "Industries are measured against their parent sector ETF." : "Industries are measured against SPY; the parent sector is the gray dotted line.");
   for (const d of document.querySelectorAll("#industries details")){
     d.addEventListener("toggle", () => { if (d.open) renderIndustry(d.dataset.sec); });
     if (d.open) renderIndustry(d.dataset.sec);
